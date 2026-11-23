@@ -881,7 +881,8 @@ def quiz_aula(items: list[tuple[str, dict]]) -> list[dict]:
     """La lista `quiz:` del frontmatter de una lección (`web/_aula/src/components/autoevaluacion.astro`).
 
     `retro` va alineada con `opciones`: el error común que delata cada distractor (null en la correcta o si no se
-    escribió); el componente de hoy la ignora y la usa la retroalimentación por distractor (plan, fase 5.1).
+    escribió); el aula lo muestra al elegir ese distractor (`web/_aula/docs/decisiones.md` §1.24). El repaso espaciado
+    del aula (`/cursos/<curso>/repasar/`) llama a esta orden por sesión en su build (§1.25).
     """
     out = []
     for _, p in items:

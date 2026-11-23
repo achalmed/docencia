@@ -1,7 +1,7 @@
 ---
 tipo: estado
 estado: activo
-actualizado: 2026-11-23
+actualizado: 2026-11-24
 ---
 # estado.md — docencia (repo `Academic_Class_Framework`, remoto `CampusTeX-Research`)
 
@@ -13,6 +13,7 @@ estado en `docencia/estado.md`; `registro/` es sensible y no se describe aquí.
 
 | fecha | qué | dónde se ve |
 |---|---|---|
+| 2026-11-24 | **El aula consume el banco como manda §10.2** (plan «aprender y enseñar», fases 5.1 y 5.2; rama `wip/2026-11-24-aula-quiz` de `web`, sin empujar): la vitrina deja fuera lo que propuso la IA sin verificar, la autoevaluación muestra el error común del distractor elegido (`retro`) y el repaso espaciado del curso (`/cursos/<curso>/repasar/`) toma sus preguntas de `alineamiento.py exportar --formato quiz`, una llamada por sesión en el build; el §9 dice qué lee el aula. `alineamiento.py` no cambia de conducta (solo su comentario) | `docs/estandar-docencia.md` §9 · `web/_aula/docs/decisiones.md` §1.24–§1.25 |
 | 2026-11-23 | **Las evaluaciones de los cursos tomados, encontradas por su serie** (plan «aprender y enseñar», fase 2): los 511 expedientes de los 24 cursos de CAF en `04-evaluaciones/` son las evaluaciones de su curso tomado, que `core/py-common/curso_tomado.py` encuentra por la `serie` de su ficha y pone bajo el módulo de su sesión; la frontera del §10.2 lo dice | `docs/estandar-docencia.md` §10.2 |
 | 2026-11-23 | **La frontera con el curso tomado** (plan «aprender y enseñar», fase 2.4): los cuestionarios de un curso que el docente tomó (`curso-tomado.yml`, en `notas`) no entran al banco de un curso propio ni se publican; los veinte cursos de CAF quedaron registrados como cursos tomados, cada uno con el curso de docencia que alimenta | `docs/estandar-docencia.md` §10.2 |
 | 2026-11-23 | **Un solo esquema de ítem para el banco** (plan «aprender y enseñar», fase 1.4): `recuperacion.yml` admite `vf`, `valor`/`tolerancia`/`unidad`, `errores` por distractor, `bloom`, `dificultad`, `tema`, `cita`, `puntos` y `origen`, todos opcionales y verificados; lo que propuso la IA sin verificar es aviso y no sale en ninguna exportación. `alineamiento.py exportar` da el `quiz:` del aula, el examen de la API (validado con su `ExamenNuevo`) y el documento `academic-exam` (compila con `build.sh`). Sobre `econometria-i`, `verificar`, `banco` y `mazo` salen idénticos a antes. Primera suite: `scripts/test_alineamiento.py` | `scripts/alineamiento.py`; `docs/estandar-docencia.md` §9 y §10.2; `docs/decisiones.md` § Evaluaciones |
@@ -35,7 +36,6 @@ nada en curso
 
 ## Por hacer
 
-- 2026-11-23 · dueño: director (web) · el aula muestra el banco de cada sesión desde `recuperacion.yml` con `PREGUNTA_PUBLICA` (`web/_aula/src/lib/alineamiento.mjs`): que deje fuera también lo que propuso la IA sin verificar (`origen.autor: llm` sin `verificacion: verificada`), como ya hace `alineamiento.py`; y la retroalimentación por distractor (`retro` del `quiz:`) en `autoevaluacion.astro` (plan, fase 5.1).
 - 2026-11-23 · dueño: el autor · los bancos de `econometria-i` no usan aún los campos nuevos del ítem: de 16 preguntas, 5 se corrigen solas (las de opción); las numéricas necesitan `valor` y `tolerancia` y las de opción, sus `errores`. Se completan al revisar cada sesión, no en lote.
 - 2026-11-23 · dueño: el autor · sin obra en Calibre para la retroalimentación por distractor y la redacción de ítems de opción múltiple (por ejemplo, Butler y Roediger, 2008, sobre la retroalimentación tras una prueba de opción múltiple; Haladyna, Downing y Rodriguez, 2002, sobre las pautas de redacción de ítems); hoy es decisión de diseño (`estandar-docencia.md` §10.2).
 - 2026-11-23 · dueño: director · `tex()` de `alineamiento.py` escapa la barra invertida antes que las llaves, así que `\textbackslash{}` sale como `\textbackslash\{\}`: invertir el orden (texto con «\» en un enunciado; ningún banco lo tiene hoy).
