@@ -50,6 +50,9 @@ bash -n scripts/<archivo>.sh              # comprobación de sintaxis: UN archiv
 | `enlazar.py` | enlaza el currículo con lo que ya existe: posts de `web/_pubs`, modelos del laboratorio (`SIMULADORES_DIR`), bancos de `04-evaluaciones/` | `python3 scripts/enlazar.py posts\|simuladores\|examenes\|verificar [--aplicar]` |
 | `publish-session.sh` | congela una sesión: tag `dictado/<clave>/<sesion>` + producto en `publicacion/<web>/` (git-ignorado): documentos de la sesión en su versión del estudiante, banco de recuperación sin claves, su mazo para Anki (`mazo.tsv`, en practice), hoja Cornell y `plantilla*.md` (estándar §10.7) | `./scripts/publish-session.sh DICTADO CURSO NN [--simular] [--refrescar]` |
 | `publish-web.sh` | fachada de `publicar-web.py` | `./scripts/publish-web.sh DICTADO [--aplicar]` |
+| `publicar.py` | **la orden única de publicación** (plan «aprender y enseñar», fase 5.5): comprobar el estándar (`validate.sh`, `alineamiento.py verificar`) → congelar cada sesión (`publish-session.sh`) → enlazar la edición (`publish-web.sh`) → las lecciones con su propuesta y su quiz (`web/scripts/cursos.py`) → el mapa de lecciones → el render del pub → la vitrina del aula (`web/_aula/scripts/publicar.sh`); simula sin `--aplicar` (cada paso, la simulación de su dueño), se detiene en el primer fallo y termina con lo que cambió y lo que falta; no confirma ni empuja; un dictado en borrador pide `--borrador` | `python3 scripts/publicar.py DICTADO [SESION…] [--aplicar] [--refrescar] [--hasta PASO] [--borrador]` |
+| `leccion.py` | la propuesta de la lección de un tema (fase 4.3): resultados del alineamiento que trabaja (por las preguntas del banco con ese `tema`), ideas y conceptos de los apuntes que lo declaran en «Curso anfitrión», módulos del curso tomado y fichas propias por `calibre_id`, preguntas abiertas del banco, el `quiz:` de `alineamiento.py exportar` y las fuentes; solo lee, nunca copia texto ajeno; la escribe `web/scripts/cursos.py` | `python3 scripts/leccion.py proponer CURSO TEMA [--formato md\|json]` · `listar CURSO` |
+| `test_leccion.py` · `test_publicar.py` | las pruebas de la propuesta (incluida la frontera, con textos centinela) y de la orden única (con --aplicar sobre un ecosistema de juguete en una carpeta temporal) | `python3 -m pytest scripts/ -q` |
 | `publicar-web.py` | enlaza el producto de un dictado **por hardlink** en `web/_pubs/<pub>/_ediciones/<dictado>/<web>/`; crea `index.qmd`/`_links.md` solo si faltan | `python3 scripts/publicar-web.py DICTADO [--aplicar]` |
 | `normalizar-archivos.py` | normativa de archivos en el framework y el contenido: registros, nombres, cabeceras, frontmatter, artefactos, `vendor/` | `python3 scripts/normalizar-archivos.py todo\|registros\|cursos\|nombres\|cabeceras\|frontmatter\|artefactos\|vendor [--aplicar] [--bitacora DIR]` |
 | `normalizar-notas.py` | las notas de `02-contenido/` al régimen del vault: kebab-case y frontmatter, reescribiendo wikilinks y `archivo:` | `python3 scripts/normalizar-notas.py [--aplicar] [--bitacora DIR] [CURSO…]` |
@@ -59,8 +62,8 @@ bash -n scripts/<archivo>.sh              # comprobación de sintaxis: UN archiv
 
 - **Nada de esto es un test.** `validate.sh` comprueba forma, no contenido: que la sesión tenga su
   artefacto no significa que el artefacto esté bien.
-- **Sin `--aplicar` todo simula** en `temario.py`, `enlazar.py`, `publicar-web.py` y los dos
-  normalizadores. Los `new-*.sh` y los `build-*.sh` sí escriben directamente.
+- **Sin `--aplicar` todo simula** en `temario.py`, `enlazar.py`, `publicar-web.py`, `publicar.py` y los dos
+  normalizadores; `leccion.py` solo lee. Los `new-*.sh` y los `build-*.sh` sí escriben directamente.
 - **`compile_tex` envía los `academic-*` a `build.sh`** y el resto al compilador universal del workspace;
   si la compilación falla, el compilador sale con 1 y deja el PDF anterior y los auxiliares en su sitio.
 - **`bash -n` comprueba un archivo por invocación**: con varios argumentos solo mira el primero.

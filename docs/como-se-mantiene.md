@@ -37,6 +37,8 @@ llega aquí como `config/palette.tex` generado.
 | `config/palette.tex` | `estilos-visuales/temas/docencia.yml` | `estilos-visuales` (órdenes en `estilos-visuales/docs/consumidores.md` §2 y §4) |
 | `docs/README.md` | frontmatter de `docs/*.md` | `python3 core/docs.py indice "docencia" --aplicar` |
 | `web/_pubs/<pub>/_ediciones/<dictado>/` | `dictado.yml` | `./scripts/publish-session.sh` + `./scripts/publish-web.sh --aplicar` (hardlinks) |
+| La propuesta de cada lección generada (comentarios «Propuesta») y su `quiz:` | `curso.yml` (`alineamiento`), los bancos, los apuntes con «Curso anfitrión», el curso tomado y las fichas | `python3 scripts/leccion.py proponer CURSO TEMA` (solo lee); la escribe `web/scripts/cursos.py --aplicar` |
+| Todo lo publicado de un dictado, en orden (sesiones, edición, lecciones, mapa, render, vitrina) | `dictado.yml` | `python3 scripts/publicar.py DICTADO [--aplicar]`: no confirma ni empuja |
 
 Un derivado **no se edita a mano**: lleva su marca `GENERADO por … ; no editar` o vive entre
 marcadores. Lo escrito fuera de los marcadores se conserva al regenerar. `temario.py` toma los cursos

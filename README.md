@@ -51,6 +51,8 @@ cd ~/Documents/docencia          # CURSO y DICTADO aceptan slug o ruta
 ./scripts/temario-generar.sh generar --que readme --aplicar                  # README de curso desde curso.yml
 ./scripts/publish-session.sh 2026-ii-unsch-econometria econometria-i 07      # tag + publicacion/
 ./scripts/publish-web.sh     2026-ii-unsch-econometria --aplicar             # hardlinks a web/_pubs/<pub>/_ediciones/<dictado>/
+python3 scripts/publicar.py  2026-ii-unsch-econometria [s01…] [--aplicar]    # todo el recorrido, en orden; no empuja
+python3 scripts/leccion.py proponer econometria-i 1.2                        # la propuesta de la lección de un tema
 ```
 
 Cada script está descrito en [`scripts/README.md`](scripts/README.md).

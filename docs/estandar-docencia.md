@@ -104,6 +104,15 @@ con `--aplicar` escribe `curso.yml` y su README en una carpeta nueva (nunca sobr
 estructura y fuentes, no material: las lecturas se citan por su obra y las evaluaciones y bases del curso tomado no
 pasan (§10.2); el temario se reescribe con palabras propias y se revisa antes de marcarlo `revisado`.
 
+**El esqueleto nace lleno cuando hay de dónde** (2026-11-24): `scripts/leccion.py proponer CURSO TEMA` reúne los
+resultados del `alineamiento` que el tema trabaja (los de las preguntas del banco que declaran `tema:`), las ideas de
+los apuntes del autor que declaran el tema en «Curso anfitrión» (`notas/40-cursos-y-formacion/`), los módulos del curso
+tomado que alimenta el curso y las fichas propias de esas obras, por `calibre_id`, las preguntas abiertas del banco
+como ejercicios y, como autoevaluación, el `quiz:` de `alineamiento.py exportar CURSO sNN --formato quiz` con las
+preguntas del tema. `cursos.py` lo escribe en comentarios bajo cada sección guía (y el `quiz:` en el frontmatter, con
+`quiz_origen:`): propone estructura, preguntas y fuentes, y el autor escribe. Nunca se copia texto de material ajeno
+(§10.2, frontera con el curso tomado); el porqué, en `decisiones.md` § Currículo y publicación.
+
 ## 3. La sesión: tipada por archivo, no por subcarpeta
 
 ```
@@ -154,6 +163,11 @@ dictados/2026-i-cau-unsch-metodologia/
   en `web/_pubs/<pub>/_ediciones/<dictado>/<web>/` (el pub del curso; hasta la fase 7, `web/cursos/…`). La web nunca es fuente; el doctor avisa
   de copias y huérfanos. `legado: true` marca dictados anteriores al estándar que no se
   republican (2025-I).
+- **Una sola orden publica** (2026-11-24): `python3 scripts/publicar.py DICTADO [SESION…] [--aplicar]` hace el
+  recorrido completo en orden (comprobar el estándar → congelar cada sesión → enlazar la edición → las lecciones del
+  curso con su quiz → el mapa de lecciones → el render del pub → la vitrina del aula), simula sin `--aplicar`, se
+  detiene en el primer fallo y termina diciendo qué cambió y qué falta. No confirma ni empuja: empujar `web` dispara
+  Netlify y lo decide el autor. Un dictado en `borrador` no se publica sin `--borrador`.
 - `registro/<clave>/` (repo privado) guarda estudiantes, asistencia, calificaciones,
   evaluaciones aplicadas y evidencias. **Nada con nombres de estudiantes entra en
   `docencia/`**; el doctor comprueba que `registro/` no tenga remote público.
@@ -229,6 +243,8 @@ dictados/2026-i-cau-unsch-metodologia/
 | `validate.sh CURSO\|DICTADO\|--todos` · `stats.sh` | invariantes de §2–§4 (exit ≠ 0 si algo falla) · resumen por sesión |
 | `temario-generar.sh` · `enlazar.py` · `normalizar-*.py` | vistas desde `curso.yml` (y `proponer`, el borrador desde un curso tomado, §2) · enlaces posts/simuladores/exámenes · normativa de archivos |
 | `publish-session.sh` · `publish-web.sh` | congelar por tag + producto en `publicacion/` · hardlinks a la web |
+| `publicar.py` | la orden única de publicación de un dictado o de algunas de sus sesiones: el recorrido completo, en orden (§4) |
+| `leccion.py` | la propuesta de la lección de un tema (objetivos, ideas, ejercicios, quiz y fuentes) que `web/scripts/cursos.py` escribe en el esqueleto (§2) |
 | `doctor.sh` | entorno + `validate --todos` + verificadores + binarios + remote de `registro/` + normativa |
 
 `new-period.sh` queda como aviso de retiro (exit 2): el dictado ya no vive en el curso.

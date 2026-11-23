@@ -232,6 +232,44 @@ aequilibria pasan a los ids nuevos y se añaden los de pecunia-fluxus; `web/scri
 (finanzas-i 1.2, 1.3 y 2.2; macroeconomia-ii 3.3). Resultado: 23 cursos con `temario: revisado` y ningún post «a
 revisar». Ningún otro curso cumple hoy la regla de entrada.
 
+**Decidido (2026-11-24, plan «aprender y enseñar», fase 4.3): la lección nace con su propuesta, en comentarios.**
+`scripts/leccion.py` reúne lo que el ecosistema ya sabe de un tema (los resultados del alineamiento que recuperan las
+preguntas del banco con ese `tema`, los apuntes que lo declaran en «Curso anfitrión», los módulos del curso tomado que
+alimenta el curso, las fichas propias de esas obras, las preguntas abiertas y las fuentes) y `web/scripts/cursos.py` lo
+escribe bajo cada sección guía del esqueleto como un comentario «Propuesta». Por qué así:
+
+- **El autor escribe.** La frontera «estudio ≠ docencia» se mantiene: del apunte solo salen sus encabezados y los
+  términos de su glosario; de una ficha, su archivo y su página; de un curso tomado, el título del módulo y su
+  `calibre_id`. Ningún párrafo de material ajeno (ni del propio apunte) pasa a la lección; las pruebas lo comprueban
+  con textos centinela.
+- **En comentarios, no en texto.** Una propuesta no se publica por descuido y el mapa de lecciones sigue contando 0
+  palabras: el esqueleto lleno sigue siendo un esqueleto, y el título se actualiza como antes.
+- **Se rehace sola mientras nadie la toque.** El frontmatter guarda la huella del cuerpo generado (`propuesta:`); si el
+  autor cambió algo, el generador avisa y no toca nada. Un esqueleto vacío de antes se rellena igual.
+- **Los objetivos salen del banco.** La relación tema → resultado se lee de las preguntas que declaran `tema:` (§10.2),
+  no de la `unidad` de la sesión: en `econometria-i` la unidad aplicada de la ENAHO cuelga de la unidad 1 sin tratar sus
+  temas. Sin preguntas del tema, los resultados del curso se dan como candidatos y no bastan para rellenar.
+- **El parecido de títulos tema ↔ módulo es una pista** (Jaccard ≥ 0,4 sin palabras genéricas), dicha como tal.
+- **El `quiz:` de la lección es una vista del banco**: `alineamiento.py exportar CURSO sNN --formato quiz`, solo con las
+  preguntas del tema, y `quiz_origen:` lo marca. Se actualiza cuando el banco cambia; un `quiz:` sin `quiz_origen` es
+  del autor y no se toca. El banco sigue siendo la única fuente (§10.2).
+
+**Decidido (2026-11-24, plan «aprender y enseñar», fase 5.5): una sola orden de publicación, que no empuja.**
+`scripts/publicar.py DICTADO [SESION…]` hace el recorrido que antes pedía cinco órdenes en dos repos, en el orden en que
+cada paso necesita al anterior: comprobar el estándar, congelar cada sesión (`publish-session.sh`, con el banco sin
+claves y el mazo), enlazar la edición (`publish-web.sh`), las lecciones con su quiz (`web/scripts/cursos.py`), el mapa
+de lecciones, el render del pub y la vitrina del aula. Por qué así:
+
+- **Orquesta, no rehace.** Cada paso es la orden de su dueño, que sigue sirviendo sola; la orden única solo fija el
+  orden, se detiene en el primer fallo y cuenta lo que cambió (por `git status`, antes y después) y lo que falta.
+- **Simula por defecto, como las demás** (regla 3 del ecosistema). Al simular, cada paso corre la simulación de su
+  dueño; el render y la vitrina, que solo construyen, se describen.
+- **No confirma ni empuja.** Empujar `web` y sus pubs dispara Netlify: lo decide el autor. Los commits tampoco se hacen,
+  porque los pubs y el contenido suelen tener cambios de otras sesiones que no son de esta orden.
+- **El estándar primero.** Con un error de `validate.sh` o de `alineamiento.py verificar`, no se escribe nada.
+- **Un dictado en borrador no se publica sin pedirlo** (`--borrador`): sus datos `por_confirmar` (fechas, periodo)
+  terminarían en la web.
+
 ## Evaluaciones
 
 **Decidido (2026-09-15, R9–R11): los exámenes propios pasan al sistema `.tex`.** Expediente =
