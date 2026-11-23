@@ -5,14 +5,16 @@ Registro del curso (NORMATIVA_ARCHIVOS §7): `contenido/cursos/<slug>/curso.yml`
 
 Uso (desde cualquier sitio; opera sobre todas las áreas o sobre los cursos indicados):
   temario.py migrar   [--aplicar] [CURSO_DIR ...]   README/02-contenido → curso.yml (unidades y temas) en cursos heredados sin registro
-  temario.py generar  [--aplicar] [--que readme,esqueleto,web,skill,resumen] [CURSO_DIR ...]
+  temario.py generar  [--aplicar] [--que readme,esqueleto,skill,resumen] [CURSO_DIR ...]
   temario.py verificar [CURSO_DIR ...]              exit 1 si el README de algún curso no coincide con su temario
 
 Vistas generadas (`generar`):
   readme     README.md del curso (formato canónico del estándar; lleva frontmatter y marca GENERADO, D06);
              un curso en `borrador` sin `unidades` también lo recibe, con «Qué falta» (DOC4, 2026-09-20)
   esqueleto  RETIRADO en M5: la nota se escribe cuando existe (archivo: null hasta entonces, §7)
-  web        web/cursos/<materia_web>/index.qmd: sección «Contenidos / Sílabo» entre marcadores
+  web        RETIRADA (2026-11-23): web/cursos/<materia> se retiró en la fase 7 de la plataforma educativa, con 301 al
+             pub de cada curso (web/scripts/redirecciones-cursos.py); el curso vive en su pub (web/scripts/cursos.py).
+             `--que web` ya no escribe: lo avisa.
   skill      prompts/skills/learning/2 domains/_temarios/<dominio>.md + puntero en el dominio
   resumen    tareas/temarios-cursos.md — checklist por curso/unidad/tema (tipo: checklist; lleva marca GENERADO)
 
@@ -433,78 +435,6 @@ def bloque_temario_md(t: dict, rutas_desde: Path | None, curso_dir: Path) -> lis
     return out
 
 
-def posts_por_curso() -> dict[str, list[tuple[str, str, str]]]:
-    """curso → [(url, título)] leyendo `curso:` del frontmatter de cada post y site-url del blog."""
-    pubs = env.INDEX_DIR / "_pubs"
-    out: dict[str, list] = {}
-    if not pubs.is_dir():
-        return out
-    for blog in [p.ruta for p in registro_pubs.pubs() if p.ruta.is_dir()]:
-        q = blog / "_quarto.yml"
-        m = re.search(r"^\s*site-url:\s*(\S+)", q.read_text(encoding="utf-8"), re.M) if q.exists() else None
-        base = m.group(1).rstrip("/") if m else ""
-        for idx in blog.rglob("index.qmd"):
-            rel = idx.relative_to(blog)
-            if any(p in ("_site", "_freeze", "_extensions", ".quarto") for p in rel.parts) or len(rel.parts) < 3:
-                continue
-            fm = re.match(r"^---\n(.*?)\n---\n", idx.read_text(encoding="utf-8"), re.S)
-            if not fm:
-                continue
-            c = re.search(r"^curso:\s*(\S+)", fm.group(1), re.M)
-            if not c:
-                continue
-            ti = re.search(r"^title:\s*(.+)$", fm.group(1), re.M)
-            out.setdefault(c.group(1), []).append((f"{base}/{idx.parent.relative_to(blog).as_posix()}/", (ti.group(1).strip().strip('"') if ti else idx.parent.name)))
-    return out
-
-
-def generar_web(cursos_t: list[tuple[Path, dict]], aplicar: bool) -> list[str]:
-    """Una ficha web puede agrupar varios cursos (macroeconomia ← Macro I y II)."""
-    por_slug: dict[str, list[tuple[Path, dict]]] = {}
-    for c, t in cursos_t:
-        mw = t.get("materia_web") or t.get("web_slug")
-        if mw:
-            por_slug.setdefault(mw, []).append((c, t))
-    salida = []
-    for s, lst in sorted(por_slug.items()):
-        idx = WEB_CURSOS / s / "index.qmd"
-        if not idx.exists():
-            salida.append(f"  web {s}: sin index.qmd (se genera en F5.2)")
-            continue
-        txt = idx.read_text(encoding="utf-8")
-        bloque = [MARCA_INI, ""]
-        for c, t in lst:
-            bloque.append(f"### {t['titulo']}")
-            bloque.append("")
-            bloque += bloque_temario_md(t, None, c)
-            posts = posts_por_curso().get(t["id"], [])
-            if posts:
-                bloque.append(f"**Publicaciones relacionadas ({len(posts)}):**")
-                bloque.append("")
-                bloque += [f"- [{ti}]({url})" for url, ti in sorted(posts, key=lambda x: x[0])]
-                bloque.append("")
-            bloque.append(f"_Fuente: `{c.relative_to(DOCS)}/curso.yml`._")
-            bloque.append("")
-        bloque.append(MARCA_FIN)
-        nuevo_bloque = "\n".join(bloque)
-        if MARCA_INI in txt:
-            nuevo = re.sub(re.escape(MARCA_INI) + r".*?" + re.escape(MARCA_FIN), lambda _: nuevo_bloque, txt, flags=re.S)
-        else:
-            # sustituir el cuerpo de «## Contenidos / Sílabo» hasta el siguiente encabezado
-            m = re.search(r"(## Contenidos / Sílabo\s*\n)(.*?)(?=\n## )", txt, re.S)
-            if not m:
-                salida.append(f"  web {s}: sin sección «Contenidos / Sílabo»; no se toca")
-                continue
-            nuevo = txt[:m.end(1)] + "\n" + nuevo_bloque + "\n" + txt[m.end(2):]
-        if nuevo != txt:
-            if aplicar:
-                idx.write_text(nuevo, encoding="utf-8")
-            salida.append(f"  web {s}: {'actualizada' if aplicar else 'cambiaría'} ({len(lst)} curso(s))")
-        else:
-            salida.append(f"  web {s}: al día")
-    return salida
-
-
 def generar_skill(cursos_t: list[tuple[Path, dict]], aplicar: bool) -> list[str]:
     doms = dominios_disponibles()
     por_dom: dict[str, list[tuple[Path, dict]]] = {}
@@ -578,7 +508,7 @@ def main() -> int:
     ap.add_argument("accion", choices=["migrar", "generar", "verificar"])
     ap.add_argument("cursos", nargs="*")
     ap.add_argument("--aplicar", action="store_true")
-    ap.add_argument("--que", default="readme,esqueleto,web,skill,resumen")
+    ap.add_argument("--que", default="readme,esqueleto,skill,resumen")
     ap.add_argument("--quiet", action="store_true")
     a = ap.parse_args()
     cursos = cursos_objetivo(a.cursos)
@@ -629,8 +559,9 @@ def main() -> int:
         if "esqueleto" in que:
             partes.append(generar_esqueleto(c, t, a.aplicar))
         log(f"{t['id']:<40} " + " · ".join(partes))
-    if "web" in que:
-        log("\n".join(generar_web(cursos_t, a.aplicar)))
+    if "web" in que:                                   # vista retirada (2026-11-23): web/cursos ya no existe
+        log("  web: vista retirada; web/cursos/<materia> pasó al pub de cada curso en la fase 7 (301). "
+            "Las lecciones del pub las arma web/scripts/cursos.py; nada se escribió.")
     if "skill" in que:
         log("\n".join(generar_skill(cursos_t, a.aplicar)))
     if "resumen" in que:

@@ -17,7 +17,7 @@ fecha: 2026-09-15
 
 ```
 docencia/                       ← repo Academic_Class_Framework: tooling, clases, plantillas, scaffolds
-├── docencia/                   ← UN submódulo: repo Academic_Class (todo el contenido docente)
+├── contenido/                  ← UN submódulo: repo Academic_Class (todo el contenido docente)
 │   ├── cursos/<slug>/          ← qué se enseña (uno por carpeta)
 │   ├── dictados/<AAAA-ciclo>-<institucion>-<materia>/   ← cada vez que se dicta (manifiesto + producto)
 │   ├── migracion/              ← ledger vivo del banco de exámenes; historico/ = mapas y migradores de M3–M6 (son el UNDO)
@@ -69,7 +69,7 @@ temario: revisado                 # opcional: el temario se reconstruyó con C1 
 tipo: asignatura                  # asignatura | herramienta | nivelacion | taller
 area: [estadistica-econometria]  # vocabulario cerrado de config/areas.yml; el 1.º decide el pub, los demás son secundarios
 malla: {plan: economia-unsch, ciclo: 5, orden: 13}
-materia_web: econometria          # ficha de web/cursos/<materia>; varios cursos → una materia
+materia_web: econometria          # la materia (varios cursos → una); su ficha web/cursos/<materia> se retiró (fase 7)
 prerrequisitos: [estadistica-para-economistas]
 etiqueta: econometria
 dominio_fuat: econometria         # dominio del learning-skill
@@ -230,7 +230,7 @@ de qué.
 
 | consumidor | qué recibe o lee | cómo llega | qué no debe hacer |
 |---|---|---|---|
-| `web` | la sección «Contenidos / Sílabo» de `cursos/<materia>/index.qmd`, entre las marcas `temario:inicio`/`temario:fin` | `scripts/temario.py` (`--que web`) | editar entre las marcas |
+| `web` (pubs) | la lección de cada tema en el pub del curso, declarada por `curso:` y `tema:` en su frontmatter (la vista `web/cursos/<materia>` se retiró en la fase 7; `temario.py --que web` ya no escribe, 2026-11-23) | `web/scripts/cursos.py` | inventar texto de lección |
 | `web` | el producto de cada dictado en `cursos/<materia>/<edicion>/` | `scripts/publish-web.sh` (hardlinks desde `contenido/dictados/<clave>/publicacion/`) | copiar en vez de enlazar |
 | `prompts` (learning-skill) | `skills/learning/2 domains/_temarios/<dominio>.md` y un puntero en `## Temario` del dominio | `scripts/temario.py` (`--que skill`), por `dominio_fuat` | editar el temario generado |
 | `tareas` | `temarios-cursos.md`, la checklist por curso, unidad y tema | `scripts/temario.py` (`--que resumen`) | editarla a mano |

@@ -29,7 +29,7 @@ llega aquí como `config/palette.tex` generado.
 | Derivado | Desde | Herramienta |
 |---|---|---|
 | `contenido/cursos/<slug>/README.md` | `curso.yml` | `./scripts/temario-generar.sh generar --que readme --aplicar` |
-| Sección «Contenidos / Sílabo» de `web/cursos/<materia>/index.qmd` | `curso.yml` | `temario-generar.sh generar --que web --aplicar` (entre marcadores) |
+| Lecciones del pub de cada curso (una por tema) | `curso.yml` (`temario: revisado`) | `python3 web/scripts/cursos.py` (la vista `web/cursos/<materia>` se retiró en la fase 7; `--que web` ya no escribe) |
 | `prompts/skills/learning/2 domains/_temarios/<dominio>.md` y un puntero en `## Temario` del dominio | `curso.yml` | `temario-generar.sh generar --que skill --aplicar` |
 | `tareas/temarios-cursos.md` | todos los `curso.yml` | `temario-generar.sh generar --que resumen --aplicar` |
 | `curso.yml.banco_examenes`, recursos de tipo post y simulador | disco y `web/_pubs` | `python3 scripts/enlazar.py examenes\|posts\|simuladores --aplicar` |
@@ -83,7 +83,7 @@ Un parámetro nuevo del docente va a `config/course.yml` (YAML plano), nunca al 
 ## 6. Comprobación periódica
 
 ```bash
-cd ~/Documents/10\ Class
+cd ~/Documents/docencia
 ./scripts/validate.sh --todos                  # el estándar, curso a curso y dictado a dictado
 ./scripts/temario-generar.sh verificar         # ningún README de curso desfasado (y cuenta los cursos)
 python3 scripts/enlazar.py verificar           # enlaces del currículo

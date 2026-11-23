@@ -17,7 +17,7 @@ Todos los argumentos `CURSO` y `DICTADO` aceptan **slug o ruta** (`contenido/cur
 ## Uso
 
 ```bash
-cd ~/Documents/10\ Class
+cd ~/Documents/docencia
 ./scripts/doctor.sh                       # lo primero ante cualquier duda
 ./scripts/validate.sh --todos             # el estándar en todos los cursos y dictados
 bash -n scripts/<archivo>.sh              # comprobación de sintaxis: UN archivo por invocación

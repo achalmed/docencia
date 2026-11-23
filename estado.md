@@ -1,7 +1,7 @@
 ---
 tipo: estado
 estado: activo
-actualizado: 2026-11-18
+actualizado: 2026-11-23
 ---
 # estado.md — docencia (repo `Academic_Class_Framework`, remoto `CampusTeX-Research`)
 
@@ -13,6 +13,7 @@ estado en `docencia/estado.md`; `registro/` es sensible y no se describe aquí.
 
 | fecha | qué | dónde se ve |
 |---|---|---|
+| 2026-11-23 | **La vista web muerta, retirada, y las rutas viejas, al día** (plan «aprender y enseñar», fase 0): `temario.py --que web` escribía en `web/cursos/<materia>`, que se retiró en la fase 7 con 301 a los pubs; ahora no escribe y lo avisa, `web` sale de las vistas por omisión y se quitan `generar_web` y `posts_por_curso`, que solo la servían. La documentación deja `10 Class` (README, `scripts/README.md`, `como-se-mantiene.md`, el scaffold del README de curso) y el árbol `docencia/docencia/` (ahora `contenido/`), y el consumidor `web` del §9 pasa a ser el pub del curso (`web/scripts/cursos.py`) | `scripts/temario.py`; `docs/estandar-docencia.md` §1 y §9; `docs/como-se-mantiene.md` |
 | 2026-10-06 | ola 5, fase A (agente «docencia»): D1–D4, un commit por ítem | la bitácora de abajo; `meta/programa/06-olas/ola-05-reingenieria.md` §1 |
 
 Bitácora de la ola 5 (etiqueta `antes-ola-05-2026-10-06` en este repo y en `docencia`):
@@ -31,6 +32,8 @@ nada en curso
 
 ## Por hacer
 
+- 2026-11-23 · dueño: **el autor** · decidir la regla de los PDF de sesión: `estandar-docencia.md` §192 dice que no se versionan, pero el submódulo `contenido` versiona `practica-laboratorio.pdf` (docente y estudiante) de s01 y s02 y `consigna.pdf` de s03 de `econometria-i` (su `.gitignore` solo excluye `*_fuente*.pdf`). Si no se versionan: `git rm --cached` en `contenido` y la regla en su `.gitignore`. Hoy `contenido` tiene cambios sin confirmar: se hace cuando esté limpio.
+- 2026-11-23 · dueño: director · en el submódulo `contenido`, la ruta `10 Class` de su `CLAUDE.md` (l. 39); no se tocó porque tenía cambios sin confirmar.
 - 2026-10-20 · dueño: autor · Plataforma educativa, fase 5: escribir las lecciones que hoy son solo título (series de econometría I–II, MATLAB, Power BI y R 02–07 en los pubs; 0 palabras): sus temas ya existen en `curso.yml` (C1).
 - 2026-10-20 · dueño: autor · Decidir si las lecciones de Python de numerus-scriptum se publican con salidas de código (`web/_pubs/numerus-scriptum/python/_metadata.yml`: `execute.enabled: false`; con `freeze` se ejecutarían una vez).
 - 2026-10-20 · dueño: director · Fase 5, generador `curso.yml` → pub (`web/_aula`): llevar las notas de `python/02-contenido` a numerus-scriptum (y renombrarlas a la numeración nueva en el mismo paso, no antes); retirar los posts marcados «revisar» por duplicado en `contenido/migracion/mapa-lecciones.csv`.

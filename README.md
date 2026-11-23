@@ -32,7 +32,7 @@ artículos (eso es `escritura`, repo `Academic_Writing_Framework`).
 ## Uso
 
 ```bash
-cd ~/Documents/10\ Class          # CURSO y DICTADO aceptan slug o ruta
+cd ~/Documents/docencia          # CURSO y DICTADO aceptan slug o ruta
 
 # 1) Registros (solo el registro y el artefacto del tipo; sin árboles de carpetas)
 ./scripts/new-course.sh  econometria-i "Econometría I" --tipo asignatura --materia-web econometria
