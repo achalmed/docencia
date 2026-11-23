@@ -489,9 +489,8 @@ def lineas(prop: dict) -> dict[str, list[str]]:
                                    f"{m['modulo']} «{_limpio(m['titulo'])}»" + (f" (Calibre {m['calibre_id']})" if m["calibre_id"] else "")
                                    + f", por {m['por']}" for m in ms) + ". Es material ajeno: se cita, no se copia.")
     if prop["fichas"]:
-        s["Desarrollo"].append(f"Tus fichas de esas obras ({len(prop['fichas'])}): " + "; ".join(
-            f"{_rel(f['ruta'])}" + (f" p. {f['pagina']}" if f["pagina"] else "") + (f" [{f['tipo']}]" if f["tipo"] else "")
-            for f in prop["fichas"][:8]) + ("; …" if len(prop["fichas"]) > 8 else "") + ".")
+        s["Desarrollo"].append(f"Tus fichas de esas obras ({len(prop['fichas'])}), por obra: " + "; ".join(
+            _fichas_de_una_obra(cid, fs, prop) for cid, fs in _por_obra(prop["fichas"])).rstrip(".…") + ".")
     for x in prop["sesiones"]:
         if x["artefacto"]:
             s["Ejemplos"].append(f"La sesión {x['sesion']} trabaja el tema: su {x['artefacto']} puede dar un ejemplo resuelto.")
@@ -515,6 +514,31 @@ def lineas(prop: dict) -> dict[str, list[str]]:
         nombre = r.get("nombre") or r.get("titulo") or r.get("modelo") or r.get("ruta") or ""
         s["Recursos"].append(f"- {r.get('tipo', 'recurso')}: {_limpio(nombre)}" + (f" ({_limpio(r['archivo'])})" if r.get("archivo") else ""))
     return s
+
+
+def _por_obra(fichas: list[dict]) -> list[tuple]:
+    """Las fichas agrupadas por su obra (`calibre_id`; las de un curso tomado sin obra, al final), en orden de aparición."""
+    grupos: dict = {}
+    for f in fichas:
+        grupos.setdefault(f["calibre_id"], []).append(f)
+    return sorted(grupos.items(), key=lambda kv: kv[0] is None)
+
+
+def _fichas_de_una_obra(cid, fs: list[dict], prop: dict, max_paginas: int = 6) -> str:
+    """«Calibre N «título»: 42 fichas (textual 30, …) en <carpeta>, p. 13, 19…»: de qué obra son y dónde están, sin
+    listar cada archivo (con muchas, la lista tapaba lo demás de la propuesta)."""
+    titulo = next((x["titulo"] for x in prop.get("fuentes") or [] if x["calibre_id"] == cid and x.get("titulo")), "")
+    obra = (f"Calibre {cid}" + (f" «{_limpio(titulo)}»" if titulo else "")) if cid is not None else "del curso tomado, por tema"
+    if len(fs) <= 3:
+        return obra + ": " + ", ".join(_rel(f["ruta"]) + (f" p. {f['pagina']}" if f["pagina"] else "") for f in fs)
+    tipos: dict = {}
+    for f in fs:
+        tipos[f["tipo"] or "sin tipo"] = tipos.get(f["tipo"] or "sin tipo", 0) + 1
+    carpetas = sorted({_rel(str(Path(f["ruta"]).parent)) for f in fs})
+    paginas = sorted({f["pagina"] for f in fs if f["pagina"]}, key=lambda x: (len(x), x))
+    return (f"{obra}: {len(fs)} fichas (" + ", ".join(f"{k} {v}" for k, v in sorted(tipos.items(), key=lambda kv: -kv[1]))
+            + ") en " + ", ".join(carpetas)
+            + (f", p. {', '.join(paginas[:max_paginas])}" + ("…" if len(paginas) > max_paginas else "") if paginas else ""))
 
 
 def _rel(ruta: str) -> str:

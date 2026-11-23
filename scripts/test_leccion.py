@@ -145,3 +145,17 @@ def test_un_tema_que_no_existe(eco):
         lc.proponer(eco, "9.9")
     assert lc.main(["proponer", str(eco), "9.9"]) == 1
     assert lc.main(["proponer", str(eco)]) == 2
+
+
+def test_muchas_fichas_de_una_obra_se_resumen_por_obra():
+    fichas = [{"ruta": f"/d/escritura/r/x/fuentes/fichas/f{i}.md", "tipo": "textual" if i else "fuente", "calibre_id": 10192,
+               "pagina": str(10 + i), "tema": "", "verificacion": ""} for i in range(9)]
+    fichas.append({"ruta": "/d/notas/c/fuentes/fichas/m.md", "tipo": "textual", "calibre_id": None, "pagina": "", "tema": "1.1",
+                   "verificacion": ""})
+    prop = {"fuentes": [{"calibre_id": 10192, "titulo": "Perú: evolución de la pobreza", "por": "x"}]}
+    grupos = lc._por_obra(fichas)
+    assert [g[0] for g in grupos] == [10192, None]
+    texto = lc._fichas_de_una_obra(10192, grupos[0][1], prop)
+    assert texto.startswith("Calibre 10192 «Perú: evolución de la pobreza»: 9 fichas (textual 8, fuente 1)")
+    assert "f3.md" not in texto and "p. 10, 11, 12, 13, 14, 15…" in texto
+    assert lc._fichas_de_una_obra(None, grupos[1][1], prop).startswith("del curso tomado, por tema: ")
