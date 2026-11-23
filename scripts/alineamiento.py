@@ -607,11 +607,14 @@ def verificar_curso(curso: Path) -> Informe:
 
 def tex(s) -> str:
     """Escapa un texto plano para LaTeX (los decimales con coma no se tocan)."""
+    # En una sola pasada: reemplazar uno tras otro volvía a escapar las llaves de lo ya escapado
+    # («\» daba «\textbackslash\{\}»).
     s = str(s if s is not None else "")
-    for a, b in (("\\", r"\textbackslash{}"), ("&", r"\&"), ("%", r"\%"), ("$", r"\$"), ("#", r"\#"),
-                 ("_", r"\_"), ("{", r"\{"), ("}", r"\}"), ("~", r"\textasciitilde{}"), ("^", r"\^{}")):
-        s = s.replace(a, b)
-    return s
+    return re.sub(r"[\\&%$#_{}~^]", lambda m: _ESCAPE_TEX[m.group()], s)
+
+
+_ESCAPE_TEX = {"\\": r"\textbackslash{}", "&": r"\&", "%": r"\%", "$": r"\$", "#": r"\#", "_": r"\_",
+               "{": r"\{", "}": r"\}", "~": r"\textasciitilde{}", "^": r"\^{}"}
 
 
 def num(x) -> str:

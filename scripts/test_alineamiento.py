@@ -142,3 +142,11 @@ def test_lo_de_la_ia_sin_verificar_no_llega_al_mazo_ni_al_cuestionario(curso):
     s = al.sesiones(curso)[0]
     assert "s01-p05" not in {p["id"] for _, p in al.cuestionario(curso, s, False, 2026)}
     assert any(t["respuesta"] == "Verdadero" for t in al.tarjetas(curso, []))
+
+
+def test_tex_escapa_cada_caracter_una_sola_vez():
+    # La barra invertida no debe volver a escaparse en sus llaves.
+    assert al.tex("a\\b") == r"a\textbackslash{}b"
+    assert al.tex("50 % & {x}_1 ~ 2^3 $ #") == r"50 \% \& \{x\}\_1 \textasciitilde{} 2\^{}3 \$ \#"
+    assert al.tex("4,55") == "4,55"
+    assert al.tex(None) == ""
