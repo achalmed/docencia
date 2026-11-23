@@ -318,6 +318,12 @@ solo las preguntas que se corrigen solas (`opcion`, `vf` y `numerica` con `valor
 Publicar el quiz con la respuesta en la página no cambia lo que ya ve el estudiante: el mazo publicado lleva las mismas
 claves.
 
+**Frontera con lo que el docente estudió** (2026-11-23): los cuestionarios, prácticas y exámenes de un curso que el
+docente tomó como estudiante (las `evaluaciones` de su `curso-tomado.yml` en `notas/40-cursos-y-formacion/`, contrato
+`core/py-common/curso_tomado.py`) son material ajeno. Sirven para estudiar y se citan por su obra, pero **no entran
+al banco** de un curso propio ni se publican: el banco se escribe con preguntas propias, alineadas a los resultados
+del curso. El `docencia:` de un curso tomado solo dice qué curso propio alimenta ese estudio.
+
 ### 10.3 Rúbricas analíticas (`01-diseno/rubricas/<clave>.yml`)
 
 Cumplen el **formato común del ecosistema**, `escritura/config/entrega/rubrica.schema.yml`, sin claves propias:
