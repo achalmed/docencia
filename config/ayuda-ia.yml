@@ -1,0 +1,66 @@
+# config/ayuda-ia.yml — qué prompt del ecosistema le toca a cada documento de docencia en «Ayuda de la IA para esta
+# parte…» de LaTeX Studio (Ctrl+Alt+A; la sección `ayuda:` de config/latex-studio.yml lo pasa con `--cuadro`).
+# Lo lee biblioteca-studio/lib/ayuda_ia.py (`regla_del_marco`): gana la PRIMERA regla que corresponde al documento, por
+# su clase (`clases`), su nombre (`archivos`), sus órdenes (`ordenes`, sin distinguir tildes ni mayúsculas) y el archivo
+# que debe acompañarlo en su carpeta (`junto_a`). Un documento sin regla no tiene ayuda (la ventana dice por qué).
+# Los documentos de docencia no tienen el modelo de componentes de escritura (`\componente`): sus partes son sus
+# `\section` (`partes: seccion`). Lo pegado se comprueba con la regla común (escritura/core/parte.py): la IA no escribe
+# figuras, cuadros ni `\input`, y los que la sección ya tenía se conservan. Ninguna orden escribe: aceptar pone el cambio
+# en el editor y el docente guarda con Ctrl+S. Prueba: scripts/test_ayuda_ia.py. Plan «aprender y enseñar», fase 4.4.
+version: 1
+partes: seccion
+# lo que va de contexto en la entrada del prompt, si está en la carpeta del documento: el registro de la sesión y su guion
+contexto: [sesion.yml, guion.md]
+documentos:
+  # Una evaluación no se redacta por partes: sus preguntas son ítems del banco de la sesión, que la IA propone sin
+  # verificar y el docente revisa; el examen sale del banco (docs/estandar-docencia.md §10.2).
+  - nombre: evaluación
+    clases: [academic-exam]
+    sin_ayuda: >-
+      Las preguntas de una evaluación se proponen como ítems del banco de la sesión (recuperacion.yml), con
+      «05 docencia/prompt_03_evaluacion_y_rubrica», y lo que propuso la IA queda sin verificar hasta que el docente lo
+      revisa; de allí sale el examen (scripts/alineamiento.py exportar).
+
+  # Las láminas de una clase (el deck de la sesión, de new-session.sh o new-presentation.sh, o un deck de 05-recursos).
+  - nombre: deck de clase
+    clases: [beamer, academic-beamer]
+    prompt: 14 estudio/prompt_30_perfil_diapositivas_de_clase.md
+    pide: >-
+      Escribir las láminas de esta sección del deck de una clase. Este perfil enseña a estudiar unas láminas; aquí sus
+      criterios se usan para hacerlas, de modo que quien las estudie después reconstruya la clase: cada lámina con su
+      función y un titular que afirma lo que sostiene; lo que el docente dirá en voz alta va en su nota, no en la lámina;
+      el paso de una lámina a la siguiente se ve; cada gráfico y cada cifra dicen su unidad y su fuente. Si el contexto
+      trae el registro de la sesión (sesion.yml) y su guion, las láminas sirven a sus objetivos y a sus tramos, y dejan
+      al estudiante la actividad que el guion le da. No devuelvas el bloque estudio-de-obra del perfil.
+    vuelta:
+      - 'Cada lámina, un `\begin{frame}{Titular que afirma}` … `\end{frame}`; lo que se dirá en voz alta, en `\note{…}` dentro de la lámina.'
+      - 'Las láminas que ya tienen figura, cuadro o `\input` no se devuelven: el editor las conserva donde estaban.'
+
+  # La hoja de apuntes de una sesión (templates/report/cornell).
+  - nombre: hoja de apuntes
+    clases: [academic-report]
+    ordenes: {tipodocumento: [Hoja Cornell, Apuntes, Apuntes de clase]}
+    prompt: 14 estudio/prompt_31_perfil_apuntes_y_sesion_de_clase.md
+    pide: >-
+      Escribir esta sección de la hoja de apuntes de una sesión. Este perfil enseña a estudiar unos apuntes; aquí sus
+      criterios se usan para hacerlos: la secuencia de la sesión y su objetivo, la idea principal separada del detalle,
+      nada abreviado que el estudiante no pueda desarrollar y las preguntas de la columna de claves. No devuelvas el
+      bloque estudio-de-obra del perfil.
+
+  # La nota del docente (templates/report/nota-docente) es el diseño de la sesión puesto en prosa.
+  - nombre: nota de docente
+    clases: [academic-report]
+    ordenes: {tipodocumento: [Nota de docente, Nota docente]}
+    prompt: 05 docencia/prompt_02_diseno_de_sesion.md
+    pide: &pide_sesion >-
+      Escribir esta sección de un material de la sesión conforme a su diseño. Si el contexto trae sesion.yml y su guion,
+      la sesión ya está diseñada y aquí no se rediseña: la sección los sigue. Valen los rasgos del flujo de este prompt:
+      qué hace el estudiante y no solo qué dice el docente; cada actividad con su consigna exacta, su producto, su
+      modalidad, su duración y cómo se socializa; la comprobación de comprensión con lo que cambia si sale mal; el cierre
+      lo hace el estudiante. No devuelvas el bloque diseno-de-sesion ni el veredicto.
+
+  # Cualquier otro documento de la carpeta de una sesión: la consigna de una actividad, una guía, una práctica dirigida.
+  - nombre: material de la sesión
+    junto_a: sesion.yml
+    prompt: 05 docencia/prompt_02_diseno_de_sesion.md
+    pide: *pide_sesion

@@ -56,6 +56,20 @@ nombres `academic*` conservan valores y modelo, de modo que ningún examen cambi
 salida en gris) la define el generado y la invocan las tres clases con `bn`/`salida=bn`. Contrato en
 `estilos-visuales/docs/consumidores.md` §2.
 
+**Decidido (2026-11-24, plan «aprender y enseñar», fase 4.4): la ayuda de la IA por parte, también en LaTeX
+Studio, con el prompt de cada documento.** `config/latex-studio.yml` declara `ayuda:` con las mismas órdenes que
+escritura (`biblioteca-studio/lib/consulta.py prompt_parte|pegar_parte`), y el prompt lo elige el cuadro
+`config/ayuda-ia.yml`, porque los documentos de docencia no tienen el modelo de componentes de escritura
+(`\componente`): sus partes son sus `\section`. El deck de una clase va con el perfil de láminas
+(`14 estudio/prompt_30`), la hoja de apuntes con el de apuntes (`14/31`) y la nota del docente y cualquier otro material
+de una sesión (la consigna, la guía) con el diseño de sesión (`05 docencia/prompt_02`), con el `sesion.yml` y el guion
+de contexto; los perfiles 30 y 31 enseñan a estudiar unas láminas o unos apuntes, y aquí sus criterios se usan para
+hacerlos (la entrada lo dice). **Una evaluación no lleva ayuda**: sus preguntas se proponen como ítems del banco con
+`05/03`, donde lo que propuso la IA queda sin verificar hasta que el docente lo revisa, y el examen sale del banco. Lo
+pegado se comprueba con la regla común (`escritura/core/parte.py`): la IA no escribe figuras, cuadros ni `\input`, y la
+lámina que ya tenía una figura se conserva entera. El guion (`guion.md`) no se edita en LaTeX Studio: va de contexto.
+Alternativa descartada: un guion propio de docencia que armara el prompt, porque repetiría el de biblioteca-studio.
+
 ## Estándar de docencia
 
 **Decidido (2026-09-15, M0–M8): un solo repo de contenido, `docencia/`.**

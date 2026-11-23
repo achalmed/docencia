@@ -3,6 +3,19 @@
 # \configuracion{…} (classes/academic-exam.cls, 2026-11-08); los metadatos, sus órdenes de un argumento.
 version: 1
 marco: docencia
+
+# La ayuda de la IA por parte (contrato §10; plan «aprender y enseñar», fase 4.4): el prompt del ecosistema que le toca a
+# la sección abierta de una sesión, un deck o una hoja de apuntes, traducido para un chat externo, y la lectura de lo
+# que devolvió. Las órdenes son las de escritura (biblioteca-studio/lib/consulta.py); el prompt lo elige el cuadro de
+# docencia (config/ayuda-ia.yml), porque estos documentos no tienen \componente: sus partes son sus \section. Sin
+# `marcador`, la carpeta es la del documento (la de la sesión, con su sesion.yml y su guion de contexto).
+ayuda:
+  nombre: Ayuda de la IA
+  prompt: [/usr/bin/python3, ../../biblioteca-studio/lib/consulta.py, prompt_parte, '{proyecto}', '{archivo}', --cuadro, ./ayuda-ia.yml]
+  pegar: [/usr/bin/python3, ../../biblioteca-studio/lib/consulta.py, pegar_parte, '{proyecto}', '{archivo}', '{pegado}', --tex, '{tex}', --cuadro, ./ayuda-ia.yml]
+  # antes de copiar, si el prompt lleva datos de estudiantes (C12.3): la misma revisión que escritura; solo lee
+  revisar_prompt: [/usr/bin/python3, ../../escritura/scripts/sensibles.py, revisar, '{prompt}', --proyecto, '{proyecto}']
+
 documentos:
   - nombre: Evaluación (examen, práctica, tarea, solucionario)
     categoria: Docencia y evaluaciones
