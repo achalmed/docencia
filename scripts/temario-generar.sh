@@ -5,6 +5,7 @@
 #   ./scripts/temario-generar.sh migrar   [--aplicar] [CURSO_DIR...]
 #   ./scripts/temario-generar.sh generar  [--aplicar] [--que readme,esqueleto,web,skill,resumen] [CURSO_DIR...]
 #   ./scripts/temario-generar.sh verificar [CURSO_DIR...]
+#   ./scripts/temario-generar.sh proponer CURSO_TOMADO [--slug S] [--area a,b] [--destino DIR] [--aplicar]
 # Sin --aplicar es simulación. Requiere python3 + pyyaml.
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

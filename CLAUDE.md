@@ -61,7 +61,8 @@ submódulo `docencia/` (repo `Academic_Class`) y lo privado en `registro/` (repo
 
 ## Cómo se verifica un cambio
 
-Casi todo se valida, se compila y se mira el PDF; la única suite es la del banco de recuperación y sus exportaciones.
+Casi todo se valida, se compila y se mira el PDF; la suite cubre el banco de recuperación y sus exportaciones, los prompts
+de `prompts/05 docencia` que emiten el esquema (`test_emisores.py`, lee PROMPTS_DIR) y `temario.py proponer`.
 
 ```bash
 cd ~/Documents/docencia                         # $CLASS_DIR de core/env.sh
@@ -70,7 +71,7 @@ cd ~/Documents/docencia                         # $CLASS_DIR de core/env.sh
 ./scripts/build.sh ARCHIVO.tex [--modo examen|claves|soluciones|todos]
 ./scripts/temario-generar.sh verificar          # ningún README de curso desfasado de su curso.yml
 python3 scripts/enlazar.py verificar            # enlaces a posts, simuladores y bancos
-python3 -m pytest scripts/test_alineamiento.py -q   # el ítem del banco (§10.2) y sus exportaciones
+python3 -m pytest scripts/ -q                   # el ítem (§10.2) y sus exportaciones, los prompts que lo emiten, proponer
 ./scripts/doctor.sh                             # entorno + validate --todos + verificadores + normativa
 bash -n scripts/<archivo>.sh                    # un archivo por invocación
 

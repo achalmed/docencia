@@ -93,6 +93,17 @@ de `02-contenido/` se llevó al pub, que es su casa (`web/docs/plataforma-educat
 `web/scripts/cursos.py`, que da a cada tema una lección en el pub del curso (la existente, declarada con `curso:` y
 `tema:` en su frontmatter, o un esqueleto en borrador). El resto espera a que su temario se revise.
 
+**Proponer el temario desde un curso tomado** (2026-11-24): `temario.py proponer CURSO_TOMADO [--slug S] [--area a,b]
+[--destino DIR] [--aplicar]` lee el `curso-tomado.yml` del curso que el docente tomó (contrato
+`core/py-common/curso_tomado.py`) y simula el `curso.yml` en borrador de un curso propio: una unidad por módulo (los
+módulos seguidos que solo difieren en su parte, I, II…, forman una unidad con un tema cada uno), el sílabo fuera del
+temario, cada tema con su obra como `recursos: [{tipo: lectura, calibre_id}]` y la `bibliografia` por `calibre_id`, con
+`estado: borrador`, sin `temario: revisado`, `archivo: null` y una cabecera que dice de dónde salió. `area`,
+`materia_web` y `dominio_fuat` salen de `--area` o del curso propio que el curso tomado declara en `docencia:`. Solo
+con `--aplicar` escribe `curso.yml` y su README en una carpeta nueva (nunca sobre una que existe, ni sin `area`). Es
+estructura y fuentes, no material: las lecturas se citan por su obra y las evaluaciones y bases del curso tomado no
+pasan (§10.2); el temario se reescribe con palabras propias y se revisa antes de marcarlo `revisado`.
+
 ## 3. La sesión: tipada por archivo, no por subcarpeta
 
 ```
@@ -216,7 +227,7 @@ dictados/2026-i-cau-unsch-metodologia/
 | `new-presentation.sh` · `new-evaluacion.sh` · `new-report.sh` | documentos LaTeX desde `templates/` (declaran el artefacto en `sesion.yml`, van a `04-evaluaciones/` y `01-diseno/`) |
 | `build.sh` · `build-session.sh` · `build-course.sh` | compilan con LuaLaTeX (o Quarto) el `.tex` dado, el artefacto de una sesión, o todo un curso |
 | `validate.sh CURSO\|DICTADO\|--todos` · `stats.sh` | invariantes de §2–§4 (exit ≠ 0 si algo falla) · resumen por sesión |
-| `temario-generar.sh` · `enlazar.py` · `normalizar-*.py` | vistas desde `curso.yml` · enlaces posts/simuladores/exámenes · normativa de archivos |
+| `temario-generar.sh` · `enlazar.py` · `normalizar-*.py` | vistas desde `curso.yml` (y `proponer`, el borrador desde un curso tomado, §2) · enlaces posts/simuladores/exámenes · normativa de archivos |
 | `publish-session.sh` · `publish-web.sh` | congelar por tag + producto en `publicacion/` · hardlinks a la web |
 | `doctor.sh` | entorno + `validate --todos` + verificadores + binarios + remote de `registro/` + normativa |
 
@@ -325,7 +336,17 @@ expedientes con su `institucion` y la `serie` de Calibre de la que salieron; dec
 `serie`, sin copiarlos. Son material ajeno: sirven para estudiar (Ñawinchay los abre bajo su módulo, técnica 15 de la
 lectura guiada) y se citan por su obra, pero **no entran al banco** de recuperación de un curso propio ni se publican
 como propios: el banco se escribe con preguntas propias, alineadas a los resultados del curso. El `docencia:` de un
-curso tomado solo dice qué curso propio alimenta ese estudio.
+curso tomado solo dice qué curso propio alimenta ese estudio. De él, `temario.py proponer` (§2) toma estructura y
+fuentes por `calibre_id` para el borrador de un curso propio, nunca su material.
+
+**Quién emite este esquema** (2026-11-24): los prompts de `prompts/05 docencia` lo emiten tal cual, sin claves propias.
+`prompt_01_diseno_de_curso` da el bloque `alineamiento:` y `politica_ia:` de `curso.yml` (§10.1, §10.5, §10.6);
+`prompt_02_diseno_de_sesion`, `sesion.yml` (las claves del scaffold y `dinamica`), `recuperacion.yml` (sus errores
+anticipados son los distractores, cada uno con su `errores`) y las secciones del guion (§10.4);
+`prompt_03_evaluacion_y_rubrica`, los ítems. `scripts/test_emisores.py` extrae el «Formato de salida» de cada uno, pone
+valores de ejemplo en sus marcadores `<…>` y lo valida con este validador (`forma_alineamiento`, `verificar_sesiones`,
+`problemas_item`): si el prompt o el esquema cambian y dejan de cuadrar, la prueba falla. Una clave fuera del esquema
+(del ítem, del banco o del alineamiento) es aviso de `alineamiento.py verificar`.
 
 ### 10.3 Rúbricas analíticas (`01-diseno/rubricas/<clave>.yml`)
 

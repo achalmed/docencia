@@ -97,6 +97,17 @@ DIFICULTADES = ("baja", "media", "discriminante")   # el reparto de 05/03: casi 
 AUTORES_ITEM = ("persona", "llm")                  # la forma de `origen` de core/py-common/ia_externa.py
 VERIFICACIONES = ("pendiente", "verificada")
 FORMATOS_EXPORTAR = ("quiz", "api", "exam")        # el quiz del aula, el examen de la API, el PDF de academic-exam
+# Las claves de cada bloque del esquema (§10.1, §10.2, §10.5, §10.6): lo que emiten los prompts de `05 docencia` y lo que
+# este validador conoce. Una clave fuera de la lista es aviso (un error de copia o un campo que el esquema no tiene).
+CAMPOS_ITEM = ("id", "resultado", "tipo", "enunciado", "opciones", "respuesta", "explicacion", "valor", "tolerancia",
+               "unidad", "errores", "bloom", "dificultad", "tema", "cita", "puntos", "origen")
+CAMPOS_BANCO = ("sesion", "fuente", "preguntas")
+CAMPOS_ALINEAMIENTO = ("fuente", "alcance", "resultados", "evaluaciones", "rubricas", "evaluacion_curso")
+CAMPOS_RESULTADO = ("id", "nivel", "enunciado")
+CAMPOS_EVALUACION = ("id", "titulo", "tipo", "peso", "resultados", "rubrica", "consigna", "sesion", "politica_ia",
+                     "instrumento")
+CAMPOS_EVALUACION_CURSO = ("resultados", "descripcion", "fuente")
+CAMPOS_POLITICA_IA = ("regla", "declaracion", "datos", "fuente")
 # Vocabulario cerrado de uso de IA por evaluación (decisión de diseño 2026-11-18, docs/decisiones.md): del uso
 # nulo al libre, siempre declarado y verificado por quien entrega, que responde por todo el contenido.
 POLITICA_IA = {
@@ -311,6 +322,10 @@ def problemas_item(p: dict, temas: set[str] | None) -> tuple[list[tuple[str, str
             elif ver == "pendiente":
                 av.append(("propuesto por la IA y sin verificar: no sale al estudiante hasta `verificacion: verificada`",
                            "origen"))
+    otros = [k for k in p if k not in CAMPOS_ITEM]
+    if otros:
+        av.append((f"{', '.join(f'`{k}`' for k in otros)} fuera del ítem del banco (§10.2): ningún consumidor lo lee",
+                   "item"))
     return err, av
 
 
@@ -363,6 +378,11 @@ def verificar_sesiones(curso: Path, inf: Informe, ids_res: set[str] | None):
             continue
         if not banco.get("fuente"):
             inf.error(f"{s.name}: recuperacion.yml sin `fuente`", "banco")
+        if banco.get("sesion") not in (None, s.name):
+            inf.error(f"{s.name}: recuperacion.yml dice `sesion: {banco['sesion']}`, que no es su carpeta", "banco")
+        for k in banco:
+            if k not in CAMPOS_BANCO:
+                inf.aviso(f"{s.name}: `{k}` fuera del banco {list(CAMPOS_BANCO)}", "banco")
         pregs = banco.get("preguntas") or []
         if len(pregs) < 3:
             inf.error(f"{s.name}: banco con {len(pregs)} preguntas (mínimo 3)", "banco")
@@ -388,6 +408,96 @@ def verificar_sesiones(curso: Path, inf: Informe, ids_res: set[str] | None):
                 inf.aviso(f"{s.name}: ninguna pregunta del banco recupera «{x}»", "banco")
 
 
+def forma_alineamiento(cy: dict, nombres_sesion: set[str] | None = None
+                       ) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
+    """Errores y avisos de la forma del bloque `alineamiento:` de curso.yml y de su `politica_ia` (§10.1, §10.5, §10.6).
+
+    Solo mira el registro: lo que necesita los archivos del curso (rúbricas, consignas, sesiones que trabajan cada
+    resultado, preguntas de los bancos) lo comprueba `verificar_curso`. Con `nombres_sesion`, también que la `sesion` de
+    cada evaluación exista. Es lo que emite `prompts/05 docencia/prompt_01_diseno_de_curso` (lo prueba
+    `scripts/test_emisores.py`).
+    """
+    err, av = [], []
+    al = cy.get("alineamiento") or {}
+    if not isinstance(al, dict):
+        return [("`alineamiento` es un mapa {fuente, alcance, resultados, evaluaciones, rubricas, evaluacion_curso}",
+                 "alineamiento")], []
+    for k in al:
+        if k not in CAMPOS_ALINEAMIENTO:
+            av.append((f"`alineamiento.{k}` fuera del esquema {list(CAMPOS_ALINEAMIENTO)}", "alineamiento"))
+    res = [r for r in al.get("resultados") or [] if isinstance(r, dict)]
+    evs = [e for e in al.get("evaluaciones") or [] if isinstance(e, dict)]
+    ids_res = {r.get("id") for r in res}
+    if not res:
+        err.append(("`alineamiento` sin resultados", "alineamiento"))
+    for r in res:
+        if not r.get("id") or not str(r.get("enunciado") or "").strip():
+            err.append(("resultado sin `id` o sin `enunciado`", "alineamiento"))
+        if r.get("nivel") and r["nivel"] not in NIVELES_SOLO:
+            err.append((f"{r.get('id')}: nivel «{r['nivel']}» fuera de la taxonomía SOLO {list(NIVELES_SOLO)}",
+                        "alineamiento"))
+        for k in r:
+            if k not in CAMPOS_RESULTADO:
+                av.append((f"{r.get('id')}: `{k}` fuera del esquema del resultado {list(CAMPOS_RESULTADO)}", "alineamiento"))
+    pol = cy.get("politica_ia")
+    if not isinstance(pol, dict) or not pol.get("regla"):
+        err.append(("curso.yml sin `politica_ia.regla` (política de IA del curso)", "ia"))
+    else:
+        for k in pol:
+            if k not in CAMPOS_POLITICA_IA:
+                av.append((f"`politica_ia.{k}` fuera del esquema {list(CAMPOS_POLITICA_IA)}", "ia"))
+    ids_ev = set()
+    peso_sumativo = 0.0
+    for e in evs:
+        eid = e.get("id")
+        if not eid or eid in ids_ev:
+            err.append((f"evaluación sin `id` o repetida: {eid}", "alineamiento"))
+        ids_ev.add(eid)
+        rs = e.get("resultados") or []
+        if not rs:
+            err.append((f"evaluación «{eid}» sin resultado de aprendizaje", "alineamiento"))
+        for x in rs:
+            if x not in ids_res:
+                err.append((f"evaluación «{eid}» apunta a un resultado inexistente «{x}»", "alineamiento"))
+        if e.get("tipo") not in TIPOS_EVALUACION:
+            err.append((f"evaluación «{eid}»: tipo «{e.get('tipo')}» fuera de {list(TIPOS_EVALUACION)}", "alineamiento"))
+        if e.get("tipo") == "sumativa":
+            try:
+                peso_sumativo += float(e.get("peso") or 0)
+            except (TypeError, ValueError):
+                err.append((f"evaluación «{eid}»: peso no numérico", "alineamiento"))
+        if e.get("politica_ia") not in POLITICA_IA:
+            err.append((f"evaluación «{eid}»: `politica_ia` «{e.get('politica_ia')}» fuera de {list(POLITICA_IA)}", "ia"))
+        if nombres_sesion is not None and e.get("sesion") and e["sesion"] not in nombres_sesion:
+            err.append((f"evaluación «{eid}»: sesión «{e['sesion']}» inexistente", "alineamiento"))
+        for k in e:
+            if k not in CAMPOS_EVALUACION:
+                av.append((f"evaluación «{eid}»: `{k}` fuera del esquema {list(CAMPOS_EVALUACION)}", "alineamiento"))
+    if evs and abs(peso_sumativo - 100) > 1e-6:
+        err.append((f"los pesos de las evaluaciones sumativas suman {peso_sumativo:g}, no 100", "alineamiento"))
+    for r in res:
+        rid = r.get("id")
+        evid = [e for e in evs if rid in (e.get("resultados") or [])]
+        if not evid:
+            err.append((f"resultado «{rid}» sin evaluación que lo evidencie", "alineamiento"))
+        elif all(e.get("tipo") != "sumativa" for e in evid):
+            av.append((f"resultado «{rid}» solo con evaluación formativa", "alineamiento"))
+    ec = al.get("evaluacion_curso")
+    if ec:
+        clave = ec.get("resultados") or []
+        if not 2 <= len(clave) <= 3:
+            err.append((f"evaluacion_curso con {len(clave)} resultados clave (dos o tres)", "curso"))
+        for x in clave:
+            if x not in ids_res:
+                err.append((f"evaluacion_curso: resultado «{x}» inexistente", "curso"))
+        for k in ec:
+            if k not in CAMPOS_EVALUACION_CURSO:
+                av.append((f"`evaluacion_curso.{k}` fuera del esquema {list(CAMPOS_EVALUACION_CURSO)}", "curso"))
+    else:
+        av.append(("sin `alineamiento.evaluacion_curso` (medición antes y después)", "curso"))
+    return err, av
+
+
 def verificar_curso(curso: Path) -> Informe:
     inf = Informe(curso.name)
     cy = leer(curso / "curso.yml")
@@ -408,43 +518,20 @@ def verificar_curso(curso: Path) -> Informe:
     if not al:
         verificar_sesiones(curso, inf, None)
         return inf
-    res = al.get("resultados") or []
-    evs = al.get("evaluaciones") or []
+    # la forma del registro (resultados, evaluaciones, pesos, política de IA, medición del curso)
+    errores, avisos = forma_alineamiento(cy, {s.name for s in sesiones(curso)})
+    for msg, fuente in errores:
+        inf.error(msg, fuente)
+    for msg, fuente in avisos:
+        inf.aviso(msg, fuente)
+    if not isinstance(al, dict):
+        return inf
+    res = [r for r in al.get("resultados") or [] if isinstance(r, dict)]
+    evs = [e for e in al.get("evaluaciones") or [] if isinstance(e, dict)]
     ids_res = {r.get("id") for r in res}
-    if not res:
-        inf.error("`alineamiento` sin resultados", "alineamiento")
-    for r in res:
-        if not r.get("id") or not str(r.get("enunciado") or "").strip():
-            inf.error("resultado sin `id` o sin `enunciado`", "alineamiento")
-        if r.get("nivel") and r["nivel"] not in NIVELES_SOLO:
-            inf.error(f"{r.get('id')}: nivel «{r['nivel']}» fuera de la taxonomía SOLO {list(NIVELES_SOLO)}", "alineamiento")
-    nombres_sesion = {s.name for s in sesiones(curso)}
-    ids_ev = set()
-    peso_sumativo = 0.0
-    if not (cy.get("politica_ia") or {}).get("regla"):
-        inf.error("curso.yml sin `politica_ia.regla` (política de IA del curso)", "ia")
+    # lo que pide los archivos del curso: consignas y rúbricas de cada evaluación
     for e in evs:
-        eid = e.get("id")
-        if not eid or eid in ids_ev:
-            inf.error(f"evaluación sin `id` o repetida: {eid}", "alineamiento")
-        ids_ev.add(eid)
-        rs = e.get("resultados") or []
-        if not rs:
-            inf.error(f"evaluación «{eid}» sin resultado de aprendizaje", "alineamiento")
-        for x in rs:
-            if x not in ids_res:
-                inf.error(f"evaluación «{eid}» apunta a un resultado inexistente «{x}»", "alineamiento")
-        if e.get("tipo") not in TIPOS_EVALUACION:
-            inf.error(f"evaluación «{eid}»: tipo «{e.get('tipo')}» fuera de {list(TIPOS_EVALUACION)}", "alineamiento")
-        if e.get("tipo") == "sumativa":
-            try:
-                peso_sumativo += float(e.get("peso") or 0)
-            except (TypeError, ValueError):
-                inf.error(f"evaluación «{eid}»: peso no numérico", "alineamiento")
-        if e.get("politica_ia") not in POLITICA_IA:
-            inf.error(f"evaluación «{eid}»: `politica_ia` «{e.get('politica_ia')}» fuera de {list(POLITICA_IA)}", "ia")
-        if e.get("sesion") and e["sesion"] not in nombres_sesion:
-            inf.error(f"evaluación «{eid}»: sesión «{e['sesion']}» inexistente", "alineamiento")
+        eid, rs = e.get("id"), e.get("resultados") or []
         if e.get("consigna") and not (curso / e["consigna"]).is_file():
             inf.error(f"evaluación «{eid}»: consigna «{e['consigna']}» inexistente", "rubrica")
         if e.get("rubrica"):
@@ -461,8 +548,6 @@ def verificar_curso(curso: Path) -> Informe:
                                   f"que la evaluación «{eid}» no declara", "alineamiento")
         elif e.get("tipo") == "sumativa" and e.get("instrumento") != "prueba":
             inf.aviso(f"evaluación sumativa «{eid}» sin rúbrica (o `instrumento: prueba`)", "rubrica")
-    if evs and abs(peso_sumativo - 100) > 1e-6:
-        inf.error(f"los pesos de las evaluaciones sumativas suman {peso_sumativo:g}, no 100", "alineamiento")
     # criterio → resultado (alineamiento.rubricas: el formato común de rúbricas no guarda el resultado)
     por_clave = {(r.get("clave") or Path(k).stem): r for k, r in rubricas.items()}
     usadas = {(por_clave.get(Path(e["rubrica"]).stem) or {}).get("clave") or Path(e["rubrica"]).stem
@@ -486,40 +571,27 @@ def verificar_curso(curso: Path) -> Informe:
         if sin:
             inf.aviso(f"rúbrica «{clave_rub}»: criterios sin resultado en alineamiento.rubricas: {', '.join(sin)}",
                       "alineamiento")
-    # resultado → evidencia → actividad
+    # resultado → actividad: la sesión que lo declara
     actividad: dict[str, list[str]] = {x: [] for x in ids_res}
     for s in sesiones(curso):
         for x in leer(s / "sesion.yml").get("resultados_aprendizaje") or []:
             if x in actividad:
                 actividad[x].append(s.name)
     for r in res:
-        rid = r.get("id")
-        evid = [e for e in evs if rid in (e.get("resultados") or [])]
-        if not evid:
-            inf.error(f"resultado «{rid}» sin evaluación que lo evidencie", "alineamiento")
-        elif all(e.get("tipo") != "sumativa" for e in evid):
-            inf.aviso(f"resultado «{rid}» solo con evaluación formativa", "alineamiento")
-        if not actividad.get(rid):
-            inf.error(f"resultado «{rid}» sin sesión que lo trabaje", "alineamiento")
+        if not actividad.get(r.get("id")):
+            inf.error(f"resultado «{r.get('id')}» sin sesión que lo trabaje", "alineamiento")
     verificar_sesiones(curso, inf, ids_res)
-    # evaluación del propio curso (C10.6)
+    # evaluación del propio curso (C10.6): cada resultado clave con al menos dos preguntas en los bancos
     ec = al.get("evaluacion_curso")
     if ec:
-        clave = ec.get("resultados") or []
-        if not 2 <= len(clave) <= 3:
-            inf.error(f"evaluacion_curso con {len(clave)} resultados clave (dos o tres)", "curso")
-        conteo = {x: 0 for x in clave}
+        conteo = {x: 0 for x in ec.get("resultados") or [] if x in ids_res}
         for s in sesiones(curso):
             for p in (banco_de(s) or {}).get("preguntas") or []:
                 if p.get("resultado") in conteo:
                     conteo[p["resultado"]] += 1
         for x, n in conteo.items():
-            if x not in ids_res:
-                inf.error(f"evaluacion_curso: resultado «{x}» inexistente", "curso")
-            elif n < 2:
+            if n < 2:
                 inf.error(f"evaluacion_curso: «{x}» tiene {n} preguntas en los bancos (mínimo 2)", "curso")
-    else:
-        inf.aviso("sin `alineamiento.evaluacion_curso` (medición antes y después)", "curso")
     # vistas generadas al día
     for ruta, texto in vistas(curso).items():
         if not ruta.is_file():

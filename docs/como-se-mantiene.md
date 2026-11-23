@@ -33,6 +33,7 @@ llega aquí como `config/palette.tex` generado.
 | `prompts/skills/learning/2 domains/_temarios/<dominio>.md` y un puntero en `## Temario` del dominio | `curso.yml` | `temario-generar.sh generar --que skill --aplicar` |
 | `tareas/temarios-cursos.md` | todos los `curso.yml` | `temario-generar.sh generar --que resumen --aplicar` |
 | `curso.yml.banco_examenes`, recursos de tipo post y simulador | disco y `web/_pubs` | `python3 scripts/enlazar.py examenes\|posts\|simuladores --aplicar` |
+| el `curso.yml` en borrador de un curso propio (una vez, al crearlo; luego se edita a mano) | un `curso-tomado.yml` de `notas` | `python3 scripts/temario.py proponer CURSO_TOMADO [--aplicar]` (simula sin `--aplicar`) |
 | `config/palette.tex` | `estilos-visuales/temas/docencia.yml` | `estilos-visuales` (órdenes en `estilos-visuales/docs/consumidores.md` §2 y §4) |
 | `docs/README.md` | frontmatter de `docs/*.md` | `python3 core/docs.py indice "docencia" --aplicar` |
 | `web/_pubs/<pub>/_ediciones/<dictado>/` | `dictado.yml` | `./scripts/publish-session.sh` + `./scripts/publish-web.sh --aplicar` (hardlinks) |
@@ -53,7 +54,10 @@ Orden obligatorio, de la regla al código y del código a las vistas:
 4. **Actualizar los scaffolds y las plantillas** (`scaffolds/`, `templates/`) y los scripts `new-*`.
 5. **Regenerar las vistas** (§2) y correr `./scripts/validate.sh --todos`.
 6. **Actualizar los punteros**, nunca copias: `README.md`, `CLAUDE.md`, `docencia/README.md`,
-   `prompts/05 docencia/`, `prompts/docs/dominios/aprendizaje.md` y `meta/workspace.yml` (`verdad:`).
+   `prompts/05 docencia/`, `prompts/docs/dominios/aprendizaje.md` y `meta/workspace.yml` (`verdad:`). Si la regla toca
+   `curso.yml` → `alineamiento`, `sesion.yml`, `recuperacion.yml` o el ítem del banco, el «Formato de salida» de los
+   prompts 01, 02 y 03 de `prompts/05 docencia` cambia con ella (sube su `version`) y `CAMPOS_*` de
+   `scripts/alineamiento.py` también: `python3 -m pytest scripts/test_emisores.py` falla mientras no cuadren.
 7. **Anotar el porqué** en `docs/decisiones.md` (con fecha) y, si fue una fase, su asiento en
    `meta/docs/historial/progreso-2026.md`; lo que se hizo va al mensaje de commit.
 
@@ -85,6 +89,7 @@ Un parámetro nuevo del docente va a `config/course.yml` (YAML plano), nunca al 
 ```bash
 cd ~/Documents/docencia
 ./scripts/validate.sh --todos                  # el estándar, curso a curso y dictado a dictado
+python3 -m pytest scripts/ -q                  # el ítem y sus exportaciones, los prompts que emiten el esquema, proponer
 ./scripts/temario-generar.sh verificar         # ningún README de curso desfasado (y cuenta los cursos)
 python3 scripts/enlazar.py verificar           # enlaces del currículo
 ./scripts/doctor.sh                            # lo anterior + entorno + binarios + core/archivos.py

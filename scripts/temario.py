@@ -7,6 +7,16 @@ Uso (desde cualquier sitio; opera sobre todas las áreas o sobre los cursos indi
   temario.py migrar   [--aplicar] [CURSO_DIR ...]   README/02-contenido → curso.yml (unidades y temas) en cursos heredados sin registro
   temario.py generar  [--aplicar] [--que readme,esqueleto,skill,resumen] [CURSO_DIR ...]
   temario.py verificar [CURSO_DIR ...]              exit 1 si el README de algún curso no coincide con su temario
+  temario.py proponer CURSO_TOMADO [--slug S] [--tipo T] [--area a,b] [--destino DIR] [--aplicar]
+                                                    el curso.yml en borrador de un curso propio, desde un curso tomado
+
+`proponer` (plan «aprender y enseñar», 4.2): desde un `curso-tomado.yml` (notas/40-cursos-y-formacion/<id>/, contrato
+core/py-common/curso_tomado.py) propone unidades y temas desde sus módulos (los que terminan en I, II… van juntos en una
+unidad; el sílabo no es un tema) y la `bibliografia` por `calibre_id` de sus obras, con `estado: borrador` y el temario
+sin revisar. Solo propone estructura y fuentes: no copia lecturas, cuestionarios ni bases del curso tomado, que son
+material ajeno (estándar §10.2). `area`, `materia_web` y `dominio_fuat` salen de `--area` o del curso propio que el
+curso tomado declara en `docencia:`. Sin --aplicar imprime el curso.yml; con --aplicar lo escribe, con su README, en
+una carpeta nueva (`--destino`, por omisión contenido/cursos) y nunca sobre una que existe.
 
 Vistas generadas (`generar`):
   readme     README.md del curso (formato canónico del estándar; lleva frontmatter y marca GENERADO, D06);
@@ -24,6 +34,8 @@ Dependencias: python3 ≥ 3.9, pyyaml.
 from __future__ import annotations
 
 import argparse
+import datetime as dt
+import os
 import re
 import sys
 import unicodedata
@@ -502,15 +514,171 @@ def generar_resumen(cursos_t: list[tuple[Path, dict]], aplicar: bool) -> str:
     return f"resumen: {'escrito' if aplicar else 'cambiaría'} ({f.relative_to(DOCS)})"
 
 
+# ---------------------------------------------------------------- proponer (desde un curso tomado)
+RE_PARTE = re.compile(r"\s+(I{1,3}|IV|VI{0,3}|IX|X)\s*$")        # «… simple I», «… simple II»: partes de una unidad
+RE_SILABO = re.compile(r"\b(s[ií]labo|syllabus|programa del curso|presentaci[oó]n del curso|gu[ií]a del curso)\b", re.I)
+RE_SLUG = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+
+
+def _tallo(titulo: str) -> tuple[str, bool]:
+    """(título sin su parte, si tenía parte): «Principios … simple II» → («Principios … simple», True)."""
+    m = RE_PARTE.search(titulo)
+    return (titulo[:m.start()].strip(), True) if m else (titulo.strip(), False)
+
+
+def proponer_curso(ct: dict, mods: list[dict], slug: str, obras: dict[int, dict] | None = None,
+                   base: dict | None = None, tipo: str = "asignatura", area: list[str] | None = None) -> tuple[dict, dict]:
+    """(curso.yml propuesto, resumen) desde un curso tomado (`curso_tomado.leer`) y sus módulos (`curso_tomado.modulos`).
+
+    Estructura y fuentes, nada más: cada módulo es un tema (con su obra como `recursos: [{tipo: lectura, calibre_id}]`),
+    los módulos seguidos con el mismo título y una parte I, II… forman una unidad y el sílabo queda fuera. `obras` da
+    título y autor por `calibre_id` (Calibre); `base`, el curso propio que el curso tomado alimenta, del que se toman
+    `area`, `materia_web`, `dominio_fuat` y `nivel`. Las evaluaciones y bases del curso tomado no pasan (§10.2).
+    """
+    d, obras, base = ct.get("datos") or {}, obras or {}, base or {}
+    fuera = [m for m in mods if RE_SILABO.search(m["titulo"])]
+    usados = [m for m in mods if m not in fuera]
+    grupos: list[tuple[str, list[dict]]] = []
+    for m in usados:
+        tallo, parte = _tallo(m["titulo"])
+        if parte and grupos and grupos[-1][0] == tallo:
+            grupos[-1][1].append(m)
+        else:
+            grupos.append((tallo if parte else m["titulo"].strip(), [m]))
+    unidades, bibliografia, vistos = [], [], set()
+    origen = f"notas/40-cursos-y-formacion/{ct['id']}/curso-tomado.yml"
+    for n, (titulo, ms) in enumerate(grupos, 1):
+        temas = []
+        for k, m in enumerate(ms, 1):
+            tema = {"id": f"{n}.{k}", "titulo": m["titulo"].strip(), "archivo": None}
+            cid = m.get("calibre_id")
+            if cid:
+                tema["recursos"] = [{"tipo": "lectura", "calibre_id": cid}]
+                if cid not in vistos:
+                    vistos.add(cid)
+                    o = obras.get(cid) or {}
+                    bibliografia.append({"calibre_id": cid, "titulo": o.get("titulo") or m["titulo"].strip(),
+                                         "autor": o.get("autor") or "", "origen": f"{origen} ({m['id']})"})
+            temas.append(tema)
+        unidades.append({"id": n, "titulo": titulo, "temas": temas})
+    t = {"id": slug, "titulo": str(d.get("titulo") or slug), "estado": "borrador", "tipo": tipo, "emoji": EMOJI_DEFAULT,
+         "descripcion": "", "area": list(area or base.get("area") or []), "rol": "docente",
+         "nivel": base.get("nivel") or "pregrado", "prerrequisitos": [], "etiqueta": slug.replace("-", "_"),
+         "materia_web": base.get("materia_web"), "dominio_fuat": base.get("dominio_fuat"), "unidades": unidades,
+         "bibliografia": bibliografia, "datasets": [], "ajeno": []}
+    resumen = {"unidades": len(unidades), "temas": sum(len(u["temas"]) for u in unidades), "obras": len(bibliografia),
+               "fuera": [f"{m['id']} {m['titulo']}" for m in fuera],
+               "sin_obra": [m["id"] for m in usados if not m.get("calibre_id")],
+               "evaluaciones": sum(len(m.get("evaluaciones") or []) for m in mods),
+               "bases": sum(len(m.get("bases") or []) for m in mods)}
+    return t, resumen
+
+
+def cabecera_propuesta(t: dict, ct: dict, hoy: str) -> str:
+    return (cabecera_temario(Path(t["id"]), t["id"])
+            + f"# Propuesto el {hoy} por `temario.py proponer` desde el curso tomado {ct['id']}"
+              f" (notas/40-cursos-y-formacion/{ct['id']}/curso-tomado.yml):\n"
+            "# estructura y fuentes por calibre_id, sin material del curso tomado (estándar §10.2). El temario está sin\n"
+            "# revisar: se reescribe con palabras propias y se revisa (decisión C1) antes de `temario: revisado`.\n")
+
+
+def _obras_de_calibre(ids: list[int]) -> dict[int, dict]:
+    """{calibre_id: {titulo, autor}} de Calibre en solo lectura; sin Calibre, vacío (queda el título del módulo)."""
+    try:
+        import biblioteca as bib
+        salida = {}
+        for cid in ids:
+            x = bib.datos(cid) or {}
+            salida[cid] = {"titulo": x.get("titulo") or "", "autor": (x.get("autores") or [""])[0]}
+        return salida
+    except Exception as e:   # noqa: BLE001  (una base que falta o no se abre: se propone igual)
+        print(f"[!!] sin Calibre ({e}): título del módulo y autor vacío", file=sys.stderr)
+        return {}
+
+
+def cmd_proponer(a) -> int:
+    import curso_tomado as ctm
+    if len(a.cursos) != 1:
+        print("[XX] proponer toma un curso tomado: su id (carpeta de notas/40-cursos-y-formacion) o su ruta", file=sys.stderr)
+        return 2
+    ct = ctm.leer(a.cursos[0])
+    if ct.get("error"):
+        print(f"[XX] {ct['error']}", file=sys.stderr)
+        return 1
+    try:
+        conexion = ctm.conectar()
+    except Exception as e:   # noqa: BLE001
+        print(f"[!!] sin Calibre ({e}): solo los módulos declarados en el curso tomado", file=sys.stderr)
+        conexion = None
+    try:
+        mods = ctm.modulos(ct, conexion=conexion) if conexion is not None or (ct["datos"] or {}).get("modulos") else []
+    finally:
+        if conexion is not None:
+            conexion.close()
+    clase = Path(os.environ.get("CLASS_DIR") or FW)
+    base_cursos = clase / "contenido" / "cursos"
+    destino = Path(a.destino).expanduser().resolve() if a.destino else base_cursos
+    slug = a.slug or slug_web(str(ct["datos"].get("titulo") or ct["id"]))
+    if not RE_SLUG.match(slug):
+        print(f"[XX] el slug debe ser kebab-case ASCII: {slug}", file=sys.stderr)
+        return 2
+    propio = ct["datos"].get("docencia")
+    base = leer_yaml(base_cursos / propio / "curso.yml") if propio and (base_cursos / propio / "curso.yml").is_file() else {}
+    area = [x.strip() for x in a.area.split(",") if x.strip()] if a.area else None
+    obras = _obras_de_calibre([m["calibre_id"] for m in mods if m.get("calibre_id")])
+    t, r = proponer_curso(ct, mods, slug, obras, base, a.tipo, area)
+    hoy = dt.date.today().isoformat()
+    texto = cabecera_propuesta(t, ct, hoy) + dump_yaml(t)
+    print(texto, end="")
+    voc = {x["id"] for x in yaml.safe_load((FW / "config" / "areas.yml").read_text(encoding="utf-8"))["areas"]}
+    malas = [x for x in t["area"] if x not in voc]
+    carpeta = destino / slug
+    print(f"\n{r['unidades']} unidades · {r['temas']} temas · {r['obras']} obras en `bibliografia` (por calibre_id)", file=sys.stderr)
+    for m in r["fuera"]:
+        print(f"  fuera del temario: {m} (sílabo del curso tomado)", file=sys.stderr)
+    if r["sin_obra"]:
+        print(f"  módulos sin obra en Calibre: {', '.join(r['sin_obra'])} (búsquese su fuente antes de citarla)", file=sys.stderr)
+    if r["evaluaciones"] or r["bases"]:
+        print(f"  {r['evaluaciones']} evaluaciones y {r['bases']} bases del curso tomado no pasan al curso propio: son material "
+              "ajeno (estándar §10.2); el banco y los datos se escriben propios", file=sys.stderr)
+    if propio and base:
+        print(f"  área, materia y dominio, del curso propio «{propio}» que el curso tomado alimenta", file=sys.stderr)
+    problema = ""
+    if not t["area"]:
+        problema = "sin `area`: pásala con --area (vocabulario de config/areas.yml)"
+    elif malas:
+        problema = f"área fuera de config/areas.yml: {', '.join(malas)}"
+    elif carpeta.exists():
+        problema = f"ya existe {carpeta}: no se sobrescribe; elige otro --slug"
+    if problema:
+        print(f"[{'XX' if a.aplicar else '!!'}] {problema}", file=sys.stderr)
+        if a.aplicar:
+            return 1
+    if not a.aplicar:
+        print(f"SIMULACIÓN: --aplicar escribiría {carpeta}/curso.yml y su README", file=sys.stderr)
+        return 0
+    carpeta.mkdir(parents=True)
+    (carpeta / "curso.yml").write_text(texto, encoding="utf-8")
+    (carpeta / "README.md").write_text(render_readme(t), encoding="utf-8")
+    print(f"ESCRITO: {carpeta}/curso.yml y README.md (estado: borrador, temario sin revisar)", file=sys.stderr)
+    return 0
+
+
 # ---------------------------------------------------------------- main
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("accion", choices=["migrar", "generar", "verificar"])
+    ap.add_argument("accion", choices=["migrar", "generar", "verificar", "proponer"])
     ap.add_argument("cursos", nargs="*")
     ap.add_argument("--aplicar", action="store_true")
     ap.add_argument("--que", default="readme,esqueleto,skill,resumen")
     ap.add_argument("--quiet", action="store_true")
+    ap.add_argument("--slug", help="proponer: el slug del curso propio (por omisión, del título)")
+    ap.add_argument("--tipo", default="asignatura", choices=["asignatura", "herramienta", "nivelacion", "taller"])
+    ap.add_argument("--area", help="proponer: áreas separadas por comas (config/areas.yml)")
+    ap.add_argument("--destino", help="proponer: la carpeta de cursos donde va el nuevo (por omisión, contenido/cursos)")
     a = ap.parse_args()
+    if a.accion == "proponer":
+        return cmd_proponer(a)
     cursos = cursos_objetivo(a.cursos)
     log = (lambda *x: None) if a.quiet else print
 
