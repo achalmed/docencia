@@ -235,6 +235,8 @@ de qué.
 | `prompts` (learning-skill) | `skills/learning/2 domains/_temarios/<dominio>.md` y un puntero en `## Temario` del dominio | `scripts/temario.py` (`--que skill`), por `dominio_fuat` | editar el temario generado |
 | `tareas` | `temarios-cursos.md`, la checklist por curso, unidad y tema | `scripts/temario.py` (`--que resumen`) | editarla a mano |
 | `web/_aula` (vitrina de los pubs) | `curso.yml` (temario, `alineamiento`, `politica_ia`), las rúbricas de `01-diseno/rubricas/`, `sesion.yml` y `recuperacion.yml` de cada sesión, `dictado.yml` y su `publicacion/` | lectura directa en cada build (`web/_aula/src/lib/fuentes.mjs`); el banco, sin `respuesta` ni `explicacion` | escribir en el contenido |
+| `web/_aula` (lecciones y API) | el ítem del banco (§10.2) como `quiz:` de una lección y como examen de la API | `alineamiento.py exportar --formato quiz` y `--formato api` | guardar su propia copia del banco o corregir a mano una pregunta cerrada |
+| `academic-exam` (este framework) | el banco como documento de examen, con o sin claves | `alineamiento.py exportar --formato exam` | escribir a mano un ítem que ya está en el banco |
 | `biblioteca-studio` (`ingesta_cursos`) | lee `contenido/cursos/*/05-recursos/` y escribe `bibliografia[].calibre_id` en el `curso.yml` | su suite (`biblioteca-studio/ingesta/README.md`) | cambiar otras claves del registro |
 
 Un cambio en `curso.yml` (claves, `materia_web`, `dominio_fuat`) o en la lista cerrada de carpetas
@@ -272,9 +274,32 @@ formativa son aviso. La matriz se imprime con `alineamiento.py matriz CURSO [--f
 
 ### 10.2 Banco de recuperación por sesión (`03-sesiones/sNN-…/recuperacion.yml`)
 
-`{sesion, fuente, preguntas: [{id, resultado, tipo: abierta|opcion|numerica, enunciado, opciones?, respuesta,
-explicacion?}]}`. Mínimo tres preguntas por sesión con resultados; `id` únicos en el curso; cada pregunta recupera
-un resultado declarado. `alineamiento.py banco CURSO sNN` arma el cuestionario de una clase: las preguntas de la
+`{sesion, fuente, preguntas: [<ítem>]}`. Mínimo tres preguntas por sesión con resultados; `id` únicos en el curso;
+cada pregunta recupera un resultado declarado.
+
+**El ítem es uno solo en el ecosistema** (2026-11-23, `decisiones.md` § Evaluaciones): el banco de la sesión es la
+fuente, y el aula, la API, `academic-exam` y Anki se derivan de él; ninguno guarda su propia copia. Obligatorios:
+`id`, `resultado`, `tipo` (`abierta`, `opcion`, `vf`, `numerica`), `enunciado` y `respuesta` (en `opcion`, el texto de
+la correcta, que está entre las `opciones`; en `vf`, `true` o `false`; en el resto, el texto de la puesta en común).
+Opcionales, y un banco sin ellos sigue valiendo:
+
+| campo | qué | para qué |
+|---|---|---|
+| `explicacion` | por qué esa es la respuesta | la puesta en común, el reverso del mazo y la retroalimentación del aula |
+| `valor`, `tolerancia`, `unidad` | el número de una `numerica`, el margen aceptado y su unidad | que el aula y la API la corrijan solas (sin `valor`, la numérica se corrige a mano) |
+| `errores: [{opcion?, error}]` | el error común que delata cada distractor (con `opcion`) o que se prevé en la respuesta | la retroalimentación por distractor del aula y la clave del docente; la correcta no es distractor |
+| `bloom` | `recordar`, `comprender`, `aplicar`, `analizar`, `evaluar` o `crear` (taxonomía revisada) | el rótulo del examen y el reparto de niveles de `05/03` |
+| `dificultad` | `baja`, `media` o `discriminante` | el reparto de dificultad de `05/03` |
+| `tema` | el `id` de un tema del temario de `curso.yml` | ubicar la pregunta en el temario |
+| `cita: {calibre_id, pagina?}` | la obra donde se responde | volver a la fuente |
+| `puntos` | el peso en un examen (por omisión, 1) | la API y `academic-exam` |
+| `origen: {autor, herramienta, fecha, verificacion}` | la forma de `core/py-common/ia_externa.py`; `autor: persona` o `llm` | lo que propuso la IA y sigue `verificacion: pendiente` es aviso y **no sale en ninguna exportación** (C3.3, C12.1) |
+
+El nivel de Bloom sale de la taxonomía revisada (Anderson y Krathwohl, 2001; en Calibre, la ficha del Eberly Center,
+10516, porque la obra es de pago); el reparto de dificultad y los errores previsibles, de `prompts/05 docencia/
+prompt_03_evaluacion_y_rubrica`, que emite ítems en este esquema. Que el distractor lleve su error común y que la
+retroalimentación siga al intento es decisión de diseño: la obra que lo funda no está en Calibre (§ Por hacer de
+`estado.md`). `alineamiento.py banco CURSO sNN` arma el cuestionario de una clase: las preguntas de la
 sesión y un repaso intercalado de las sesiones a 1, 2, 4 y 8 de distancia (`--examen`: muestra de todas las
 anteriores). Se responde sin apuntes (Roediger y Karpicke, 2006); el espaciado multiplica el efecto (Cepeda et al.,
 2006). Las distancias exactas son decisión de diseño (`decisiones.md`), no de la obra. Para repasar fuera de clase,
@@ -283,6 +308,15 @@ se eligen) como mazo: la pregunta al frente y la respuesta de la puesta en comú
 `<curso>::sNN` y `<curso>::raN` y un identificador estable por pregunta (reimportar actualiza, no duplica). `anki` es un
 TSV con las cabeceras de importación de Anki (2.1.55 o posterior); `csv`, el mismo contenido en texto plano. Solo viajan
 el enunciado, las opciones, la respuesta y la explicación.
+
+`alineamiento.py exportar CURSO [sNN…] [--formato quiz|api|exam] [--estudiante] [--salida RUTA]` lleva el mismo banco al
+resto de consumidores. `quiz` (por defecto) es la lista `quiz:` de una lección del aula
+(`web/_aula/src/components/autoevaluacion.astro`), con `retro` alineada con las opciones; `api`, el cuerpo de
+`POST /clases/{id}/examenes` de la API del aula (`ExamenNuevo`), sin publicar y sin revelar claves; `exam`, un
+documento `academic-exam` con claves (`--estudiante`, sin ellas) que compila con `build.sh`. El aula y la API reciben
+solo las preguntas que se corrigen solas (`opcion`, `vf` y `numerica` con `valor`); la orden dice cuántas quedaron fuera.
+Publicar el quiz con la respuesta en la página no cambia lo que ya ve el estudiante: el mazo publicado lleva las mismas
+claves.
 
 ### 10.3 Rúbricas analíticas (`01-diseno/rubricas/<clave>.yml`)
 

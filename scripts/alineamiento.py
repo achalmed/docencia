@@ -9,6 +9,7 @@ Uso:
   python3 scripts/alineamiento.py banco CURSO SESION [--examen] [--semilla N] [--formato md|tex] [--estudiante]
   python3 scripts/alineamiento.py pre-post CURSO [--formato md|tex] [--estudiante]
   python3 scripts/alineamiento.py mazo CURSO [sNN…] [--formato anki|csv] [--salida RUTA]   # sin sesiones, todas
+  python3 scripts/alineamiento.py exportar CURSO [sNN…] [--formato quiz|api|exam] [--estudiante] [--salida RUTA]
   python3 scripts/alineamiento.py generar CURSO [--aplicar]       # vistas .tex; sin --aplicar solo simula
 
 --estudiante: la versión que se publica, sin claves. `calificar` da la nota vigesimal (nota_100 × 20 / 100) y la
@@ -18,6 +19,11 @@ ponderada sobre 100 del formato común de rúbricas, con sus vetos.
 o posterior: separador, HTML, columna de etiquetas e identificador estable, así reimportar actualiza y no duplica);
 `csv`, el mismo contenido en texto plano. Etiquetas `<curso>::sNN` y `<curso>::raN`. Solo viajan el enunciado, las
 opciones, la respuesta y la explicación: nada del guion ni de las notas del docente. Sin `--salida`, a la pantalla.
+`exportar`: el mismo banco para el resto de consumidores, desde un solo esquema de ítem (§10.2). `quiz` (por defecto),
+la lista `quiz:` del aula (autoevaluación de una lección, con la retroalimentación de cada distractor en `retro`); `api`,
+el cuerpo JSON de un examen de la API del aula, sin publicar; `exam`, un documento `academic-exam` con claves (sin
+ellas, `--estudiante`). El aula y la API solo reciben las preguntas que se corrigen solas (opción, verdadero o falso y
+numérica con `valor`); lo que propuso la IA y no se verificó no sale en ninguna exportación.
 
 CURSO es el slug (contenido/cursos/<slug>) o la ruta; SESION, `sNN` o el nombre de la carpeta.
 Salida: 0 bien · 1 algún error ([XX]; los avisos [!!] no hacen fallar) · 2 error de uso.
@@ -31,6 +37,9 @@ Qué verifica (docs/estandar-docencia.md §10; norma FLUJO_DE_CONOCIMIENTO, camp
     Jonsson y Svingby (2007); Panadero y Jonsson (2013).
   - Banco de recuperación por sesión: preguntas ligadas a un resultado; el cuestionario de cada clase intercala
     sesiones anteriores espaciadas. Roediger y Karpicke (2006); Cepeda et al. (2006).
+  - Ítem del banco, uno solo para el aula, la API, academic-exam y Anki: su clave según el tipo, los errores comunes
+    de sus distractores, su nivel de Bloom y su origen; lo que propuso la IA sin verificar no se exporta.
+    Anderson y Krathwohl (2001); FLUJO_DE_CONOCIMIENTO C3.3 y C12.1.
   - Política de IA por evaluación, de un vocabulario cerrado. Comisión Europea (2025); CONCYTEC (2024).
   - Sesión de aprendizaje activo: problema, trabajo en parejas y puesta en común. Freeman et al. (2014);
     Allgood et al. (2015).
@@ -41,6 +50,7 @@ Un curso sin `alineamiento:` solo pasa por la verificación de sus sesiones de a
 from __future__ import annotations
 
 import csv
+import json
 import os
 import random
 import re
@@ -72,12 +82,21 @@ FUENTE = {
     "ia": "Comisión Europea (2025); CONCYTEC (2024)",
     "activo": "Freeman et al. (2014); Allgood et al. (2015)",
     "curso": "Black y Wiliam (1998); Allgood et al. (2015)",
+    "item": "Anderson y Krathwohl (2001), en la ficha del Eberly Center (Calibre 10516); Roediger y Karpicke (2006)",
+    "origen": "FLUJO_DE_CONOCIMIENTO C3.3 y C12.1: lo que propuso la IA va marcado y se verifica antes de usarse",
 }
 
 # Taxonomía SOLO (Biggs): el nivel de comprensión que pide el verbo del resultado.
 NIVELES_SOLO = ("uniestructural", "multiestructural", "relacional", "abstracto_ampliado")
 TIPOS_EVALUACION = ("formativa", "sumativa")
-TIPOS_PREGUNTA = ("abierta", "opcion", "numerica")
+TIPOS_PREGUNTA = ("abierta", "opcion", "vf", "numerica")
+# El ítem del banco (§10.2; decisión de diseño 2026-11-23, docs/decisiones.md): los campos opcionales que lo hacen
+# corregible por el aula y la API y exportable a academic-exam, sin romper los bancos que no los tienen.
+NIVELES_BLOOM = ("recordar", "comprender", "aplicar", "analizar", "evaluar", "crear")   # taxonomía revisada
+DIFICULTADES = ("baja", "media", "discriminante")   # el reparto de 05/03: casi todos la resuelven, la mitad, discrimina
+AUTORES_ITEM = ("persona", "llm")                  # la forma de `origen` de core/py-common/ia_externa.py
+VERIFICACIONES = ("pendiente", "verificada")
+FORMATOS_EXPORTAR = ("quiz", "api", "exam")        # el quiz del aula, el examen de la API, el PDF de academic-exam
 # Vocabulario cerrado de uso de IA por evaluación (decisión de diseño 2026-11-18, docs/decisiones.md): del uso
 # nulo al libre, siempre declarado y verificado por quien entrega, que responde por todo el contenido.
 POLITICA_IA = {
@@ -211,9 +230,109 @@ def rubricas_del_curso(curso: Path) -> list[Path]:
 
 # ---------------------------------------------------------------------------------------------------- verificación
 
+def es_numero(x) -> bool:
+    return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+
+def temas_del_curso(cy: dict) -> set[str] | None:
+    """Los `id` de los temas del temario de curso.yml (None si el curso no tiene temario con ids)."""
+    ids = {t.get("id") for u in cy.get("unidades") or [] if isinstance(u, dict)
+           for t in u.get("temas") or [] if isinstance(t, dict) and t.get("id")}
+    return ids or None
+
+
+def problemas_item(p: dict, temas: set[str] | None) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
+    """Errores y avisos de un ítem del banco, fuera de su resultado: tipo, clave, distractores y metadatos.
+
+    Cada uno va con la clave de su fuente en FUENTE. Los campos nuevos son opcionales: un banco sin ellos sigue valiendo.
+    """
+    err, av = [], []
+    tipo, resp = p.get("tipo"), p.get("respuesta")
+    ops = [str(o) for o in p.get("opciones") or []]
+    if tipo not in TIPOS_PREGUNTA:
+        err.append((f"tipo «{tipo}» fuera de {list(TIPOS_PREGUNTA)}", "banco"))
+    if not str(p.get("enunciado") or "").strip() or resp in (None, ""):
+        err.append(("sin enunciado o sin respuesta", "banco"))
+    if tipo == "opcion":
+        if len(ops) < 2:
+            err.append(("una pregunta de opción necesita al menos dos opciones", "banco"))
+        if len(set(ops)) != len(ops):
+            err.append(("opciones repetidas", "banco"))
+        if resp not in (None, "") and str(resp) not in ops:
+            err.append(("la respuesta no está entre las opciones", "banco"))
+    elif ops:
+        err.append(("`opciones` solo van en una pregunta de opción", "banco"))
+    if tipo == "vf" and resp not in (None, "") and not isinstance(resp, bool):
+        err.append(("la respuesta de verdadero o falso es true o false", "banco"))
+    if "valor" in p and (tipo != "numerica" or not es_numero(p["valor"])):
+        err.append(("`valor` es el número de una pregunta numérica", "banco"))
+    if "tolerancia" in p and ("valor" not in p or not es_numero(p["tolerancia"]) or p["tolerancia"] < 0):
+        err.append(("`tolerancia` es un número no negativo y va con `valor`", "banco"))
+    if "unidad" in p and "valor" not in p:
+        err.append(("`unidad` va con `valor`", "banco"))
+    lista = p.get("errores")
+    if lista is not None:
+        if not isinstance(lista, list):
+            err.append(("`errores` es una lista de {opcion?, error}", "item"))
+            lista = []
+        for e in lista:
+            if not isinstance(e, dict) or not str(e.get("error") or "").strip():
+                err.append(("cada error común lleva su `error`", "item"))
+            elif "opcion" in e:
+                o = str(e["opcion"])
+                if tipo != "opcion":
+                    err.append(("`errores[].opcion` solo va en una pregunta de opción", "item"))
+                elif o not in ops:
+                    err.append((f"error común de una opción que no está: «{o}»", "item"))
+                elif o == str(resp):
+                    err.append(("la opción correcta no es un distractor", "item"))
+    if "bloom" in p and p["bloom"] not in NIVELES_BLOOM:
+        err.append((f"bloom «{p['bloom']}» fuera de {list(NIVELES_BLOOM)}", "item"))
+    if "dificultad" in p and p["dificultad"] not in DIFICULTADES:
+        err.append((f"dificultad «{p['dificultad']}» fuera de {list(DIFICULTADES)}", "item"))
+    if "tema" in p and temas is not None and p["tema"] not in temas:
+        err.append((f"tema «{p['tema']}» no está en el temario de curso.yml", "item"))
+    cita = p.get("cita")
+    if cita is not None and (not isinstance(cita, dict) or not isinstance(cita.get("calibre_id"), int)
+                             or isinstance(cita.get("calibre_id"), bool)):
+        err.append(("`cita` es {calibre_id: <número de Calibre>, pagina?}", "item"))
+    if "puntos" in p and (not es_numero(p["puntos"]) or p["puntos"] <= 0):
+        err.append(("`puntos` es un número positivo", "banco"))
+    org = p.get("origen")
+    if org is not None:
+        if not isinstance(org, dict) or org.get("autor") not in AUTORES_ITEM:
+            err.append((f"`origen.autor` es {' o '.join(AUTORES_ITEM)}", "origen"))
+        elif org["autor"] == "llm":
+            ver = org.get("verificacion", "pendiente")
+            if not org.get("herramienta"):
+                err.append(("un ítem propuesto por la IA dice con qué herramienta (`origen.herramienta`)", "origen"))
+            if ver not in VERIFICACIONES:
+                err.append((f"`origen.verificacion` es {' o '.join(VERIFICACIONES)}", "origen"))
+            elif ver == "pendiente":
+                av.append(("propuesto por la IA y sin verificar: no sale al estudiante hasta `verificacion: verificada`",
+                           "origen"))
+    return err, av
+
+
+def publicable(p: dict) -> bool:
+    """Lo que propuso la IA no sale al estudiante (cuestionario, mazo, quiz, examen) hasta que se verifica (C3.3)."""
+    org = p.get("origen")
+    return not (isinstance(org, dict) and org.get("autor") == "llm" and org.get("verificacion") != "verificada")
+
+
+def preguntas_publicables(sesion: Path) -> list[dict]:
+    return [p for p in (banco_de(sesion) or {}).get("preguntas") or [] if publicable(p)]
+
+
+def respuesta_texto(p: dict) -> str:
+    r = p.get("respuesta")
+    return ("Verdadero" if r else "Falso") if isinstance(r, bool) else str(r)
+
+
 def verificar_sesiones(curso: Path, inf: Informe, ids_res: set[str] | None):
     """Dinámica activa (en todos los cursos) y, si el curso está alineado, resultados y banco por sesión."""
     preguntas_vistas: dict[str, str] = {}
+    temas = temas_del_curso(leer(curso / "curso.yml"))
     for s in sesiones(curso):
         sy = leer(s / "sesion.yml")
         din = sy.get("dinamica")
@@ -259,12 +378,11 @@ def verificar_sesiones(curso: Path, inf: Informe, ids_res: set[str] | None):
             if p.get("resultado") not in ids_res:
                 inf.error(f"{s.name}/{pid}: resultado «{p.get('resultado')}» no declarado", "banco")
             cubiertos.add(p.get("resultado"))
-            if p.get("tipo") not in TIPOS_PREGUNTA:
-                inf.error(f"{s.name}/{pid}: tipo «{p.get('tipo')}» fuera de {list(TIPOS_PREGUNTA)}", "banco")
-            if not str(p.get("enunciado") or "").strip() or p.get("respuesta") in (None, ""):
-                inf.error(f"{s.name}/{pid}: sin enunciado o sin respuesta", "banco")
-            if p.get("tipo") == "opcion" and p.get("respuesta") not in (p.get("opciones") or []):
-                inf.error(f"{s.name}/{pid}: la respuesta no está entre las opciones", "banco")
+            errores, avisos = problemas_item(p, temas)
+            for msg, fuente in errores:
+                inf.error(f"{s.name}/{pid}: {msg}", fuente)
+            for msg, fuente in avisos:
+                inf.aviso(f"{s.name}/{pid}: {msg}", fuente)
         for x in ra:
             if x not in cubiertos:
                 inf.aviso(f"{s.name}: ninguna pregunta del banco recupera «{x}»", "banco")
@@ -618,16 +736,16 @@ def cuestionario(curso: Path, sesion: Path, examen: bool, semilla: int) -> list[
         raise SystemExit(f"{sesion.name} no tiene recuperacion.yml")
     k = orden.index(sesion)
     rnd = random.Random(semilla + k)
-    elegidas = [(sesion.name, p) for p in banco_de(sesion)["preguntas"]]
+    elegidas = [(sesion.name, p) for p in preguntas_publicables(sesion)]
     if examen:
         for s in orden[:k]:
-            pr = banco_de(s)["preguntas"]
+            pr = preguntas_publicables(s)
             elegidas += [(s.name, p) for p in rnd.sample(pr, min(2, len(pr)))]
         return elegidas
     for distancia, cuantas in DISTANCIAS_REPASO:
         if k - distancia >= 0:
             s = orden[k - distancia]
-            pr = banco_de(s)["preguntas"]
+            pr = preguntas_publicables(s)
             elegidas += [(s.name + " (repaso)", p) for p in rnd.sample(pr, min(cuantas, len(pr)))]
     return elegidas
 
@@ -637,14 +755,14 @@ def cuestionario_md(curso: Path, items: list[tuple[str, dict]], titulo: str, cla
     despues = "después compara con las claves." if claves else "las claves se revisan en la puesta en común de la clase."
     out = [f"# {titulo}", "", f"Responde sin mirar apuntes; {despues} Por qué · {FUENTE['banco']}", ""]
     for i, (origen, p) in enumerate(items, 1):
-        out.append(f"{i}. ({origen}) {p['enunciado']}")
+        out.append(f"{i}. ({origen}) {p['enunciado']}" + (" (verdadero o falso)" if p.get("tipo") == "vf" else ""))
         for o in p.get("opciones") or []:
             out.append(f"    - {o}")
     if not claves:
         return "\n".join(out) + "\n"
     out += ["", "## Claves", ""]
     for i, (_, p) in enumerate(items, 1):
-        out.append(f"{i}. {p['respuesta']}" + (f". {p['explicacion']}" if p.get("explicacion") else ""))
+        out.append(f"{i}. {respuesta_texto(p)}" + (f". {p['explicacion']}" if p.get("explicacion") else ""))
     return "\n".join(out) + "\n"
 
 
@@ -657,7 +775,8 @@ def cuestionario_tex(curso: Path, items: list[tuple[str, dict]], titulo: str, cl
            + rf"{{\footnotesize Por qué · {tex(FUENTE['banco'])}.}}",
            r"\begin{enumerate}"]
     for origen, p in items:
-        out.append(rf"\item {{\footnotesize[{tex(origen)}]}} {tex(p['enunciado'])}")
+        out.append(rf"\item {{\footnotesize[{tex(origen)}]}} {tex(p['enunciado'])}"
+                   + (" (verdadero o falso)" if p.get("tipo") == "vf" else ""))
         if p.get("opciones"):
             out.append(r"\begin{itemize}")
             out += [rf"\item {tex(o)}" for o in p["opciones"]]
@@ -666,7 +785,7 @@ def cuestionario_tex(curso: Path, items: list[tuple[str, dict]], titulo: str, cl
         return "\n".join(out + [r"\end{enumerate}", r"\end{document}"]) + "\n"
     out += [r"\end{enumerate}", r"\newpage", r"\section*{Claves}", r"\begin{enumerate}"]
     for _, p in items:
-        out.append(rf"\item {tex(p['respuesta'])}" + (f". {tex(p['explicacion'])}" if p.get("explicacion") else ""))
+        out.append(rf"\item {tex(respuesta_texto(p))}" + (f". {tex(p['explicacion'])}" if p.get("explicacion") else ""))
     out += [r"\end{enumerate}", r"\end{document}"]
     return "\n".join(out) + "\n"
 
@@ -675,8 +794,7 @@ def pre_post(curso: Path) -> list[tuple[str, dict]]:
     """La prueba de antes y después: todas las preguntas de los resultados clave (dos por resultado como mínimo)."""
     ec = leer(curso / "curso.yml")["alineamiento"].get("evaluacion_curso") or {}
     clave = ec.get("resultados") or []
-    return [(s.name, p) for s in sesiones(curso) for p in (banco_de(s) or {}).get("preguntas") or []
-            if p.get("resultado") in clave]
+    return [(s.name, p) for s in sesiones(curso) for p in preguntas_publicables(s) if p.get("resultado") in clave]
 
 
 # ---------------------------------------------------------------------------------------------------- mazo
@@ -693,9 +811,11 @@ def tarjetas(curso: Path, elegidas: list[Path]) -> list[dict]:
         if banco is None:
             raise SystemExit(f"{s.name} no tiene recuperacion.yml")
         for p in banco.get("preguntas") or []:
+            if not publicable(p):
+                continue
             out.append({"id": f"{curso.name}:{p['id']}", "sesion": s.name[:3], "resultado": p.get("resultado"),
                         "enunciado": str(p["enunciado"]), "opciones": [str(o) for o in p.get("opciones") or []],
-                        "respuesta": str(p["respuesta"]), "explicacion": str(p.get("explicacion") or "")})
+                        "respuesta": respuesta_texto(p), "explicacion": str(p.get("explicacion") or "")})
     return out
 
 
@@ -727,6 +847,112 @@ def mazo_texto(curso: Path, cartas: list[dict], formato: str) -> str:
     return "\n".join(out) + "\n"
 
 
+# ---------------------------------------------------------------------------------------------------- exportar
+
+def item_cerrado(p: dict) -> dict | None:
+    """La clave de una pregunta en la forma que comparten el aula y la API (`web/_aula/api/aula/esquemas.py`,
+    PreguntaNueva): el índice de la correcta (desde 0), true o false, o el número con su tolerancia.
+
+    None si la pregunta no se corrige sola: abierta, o numérica sin `valor`.
+    """
+    base = {"id": str(p["id"]), "tipo": p["tipo"], "enunciado": str(p["enunciado"])}
+    if p["tipo"] == "opcion":
+        ops = [str(o) for o in p["opciones"]]
+        return base | {"opciones": ops, "clave": ops.index(str(p["respuesta"]))}
+    if p["tipo"] == "vf":
+        return base | {"clave": bool(p["respuesta"])}
+    if p["tipo"] == "numerica" and es_numero(p.get("valor")):
+        return base | {"clave": float(p["valor"]), "tolerancia": float(p.get("tolerancia", 0))} | (
+            {"unidad": str(p["unidad"])} if p.get("unidad") else {})
+    return None
+
+
+def items_para_exportar(curso: Path, elegidas: list[Path]) -> list[tuple[str, dict]]:
+    """(sesión, ítem) de las sesiones elegidas (todas las que tienen banco, si no se elige), solo los publicables."""
+    out = []
+    for s in elegidas or [x for x in sesiones(curso) if banco_de(x)]:
+        if banco_de(s) is None:
+            raise SystemExit(f"{s.name} no tiene recuperacion.yml")
+        out += [(s.name, p) for p in preguntas_publicables(s)]
+    return out
+
+
+def quiz_aula(items: list[tuple[str, dict]]) -> list[dict]:
+    """La lista `quiz:` del frontmatter de una lección (`web/_aula/src/components/autoevaluacion.astro`).
+
+    `retro` va alineada con `opciones`: el error común que delata cada distractor (null en la correcta o si no se
+    escribió); el componente de hoy la ignora y la usa la retroalimentación por distractor (plan, fase 5.1).
+    """
+    out = []
+    for _, p in items:
+        c = item_cerrado(p)
+        if c is None:
+            continue
+        q = {"id": c["id"], "tipo": c["tipo"], "enunciado": c["enunciado"]}
+        if c["tipo"] == "opcion":
+            errores = {str(e["opcion"]): str(e["error"]) for e in p.get("errores") or [] if "opcion" in e}
+            q |= {"opciones": c["opciones"], "correcta": c["clave"]}
+            if errores:
+                q["retro"] = [errores.get(o) for o in c["opciones"]]
+        elif c["tipo"] == "vf":
+            q["respuesta"] = c["clave"]
+        else:
+            q |= {"respuesta": p["valor"], "tolerancia": p.get("tolerancia", 0)} | (
+                {"unidad": c["unidad"]} if "unidad" in c else {})
+        explicacion = p.get("explicacion") or (respuesta_texto(p) if c["tipo"] == "numerica" else None)
+        if explicacion:
+            q["explicacion"] = str(explicacion)
+        out.append(q)
+    return out
+
+
+def examen_api(curso: Path, items: list[tuple[str, dict]], titulo: str) -> dict:
+    """El cuerpo de `POST /clases/{id}/examenes` (ExamenNuevo): sin publicar y sin revelar claves; el docente lo
+    programa en el panel. Las abiertas y las numéricas sin `valor` no entran: la API corrige sola."""
+    preguntas = []
+    for _, p in items:
+        c = item_cerrado(p)
+        if c is None:
+            continue
+        preguntas.append({"tipo": c["tipo"], "enunciado": c["enunciado"], "opciones": c.get("opciones"),
+                          "clave": c["clave"], "tolerancia": c.get("tolerancia", 0.0),
+                          "puntos": float(p.get("puntos", 1))})
+    return {"titulo": titulo, "instrucciones": "", "publicado": False, "revelar_claves": False, "preguntas": preguntas}
+
+
+def examen_tex(curso: Path, items: list[tuple[str, dict]], titulo: str, claves: bool) -> str:
+    """El banco como documento `academic-exam` (con `claves`, la versión del docente): una pregunta por ítem, con su
+    nivel de Bloom y su tipo en el rótulo, como la plantilla `templates/exam/banco-de-preguntas`."""
+    cy = leer(curso / "curso.yml")
+    tipos = {"opcion": "Opción múltiple", "vf": "Verdadero o falso", "numerica": "Numérica", "abierta": "Abierta"}
+    letras = "abcdefghijklmnopqrstuvwxyz"
+    out = [rf"\documentclass{'[claves]' if claves else ''}{{academic-exam}}", rf"\curso{{{tex(cy.get('titulo', curso.name))}}}",
+           rf"\tipoevaluacion{{{tex(titulo)}}}", r"\begin{document}", r"\membrete", ""]
+    for sesion, p in items:
+        rotulo = " · ".join(x for x in (str(p.get("bloom", "")).capitalize(), tipos[p["tipo"]], sesion[:3]) if x)
+        puntos = num(p["puntos"]) if "puntos" in p else ""
+        out.append(rf"\begin{{pregunta}}[{puntos}][{tex(rotulo)}]")
+        out.append("Indique verdadero o falso:" if p["tipo"] == "vf" else tex(p["enunciado"]))
+        if p["tipo"] == "opcion":
+            out.append(r"\begin{opciones}")
+            for o in p["opciones"]:
+                out.append(rf"  \opcion \correcta{{{tex(o)}}}" if str(o) == str(p["respuesta"]) else rf"  \opcion {tex(o)}")
+            out.append(r"\end{opciones}")
+            clave = letras[[str(o) for o in p["opciones"]].index(str(p["respuesta"]))]
+        elif p["tipo"] == "vf":
+            out += [r"\begin{tablavf}", rf"  \vf[{'V' if p['respuesta'] else 'F'}]{{{tex(p['enunciado'])}}}", r"\end{tablavf}"]
+            clave = respuesta_texto(p)
+        else:
+            clave = respuesta_texto(p)
+        extra = [str(p["explicacion"])] if p.get("explicacion") else []
+        extra += [f"error común en «{e['opcion']}»: {e['error']}" if "opcion" in e else f"error común: {e['error']}"
+                  for e in p.get("errores") or []]
+        out.append(rf"\clave{{{tex(clave)}" + "".join(f" — {tex(x)}" for x in extra) + "}")
+        out += [r"\end{pregunta}", ""]
+    out.append(r"\end{document}")
+    return "\n".join(out) + "\n"
+
+
 # ---------------------------------------------------------------------------------------------------- órdenes
 
 def opcion(args: list[str], nombre: str, defecto=None):
@@ -739,11 +965,46 @@ def opcion(args: list[str], nombre: str, defecto=None):
 
 
 def main(argv: list[str]) -> int:
-    if not argv or argv[0] not in {"verificar", "matriz", "rubrica", "calificar", "banco", "pre-post", "mazo", "generar"}:
+    if not argv or argv[0] not in {"verificar", "matriz", "rubrica", "calificar", "banco", "pre-post", "mazo", "exportar",
+                                   "generar"}:
         print(__doc__, file=sys.stderr)
         return 2
     orden, args = argv[0], list(argv[1:])
-    formato = opcion(args, "--formato", "anki" if orden == "mazo" else "md")
+    formato = opcion(args, "--formato", {"mazo": "anki", "exportar": "quiz"}.get(orden, "md"))
+    if orden == "exportar":
+        salida = opcion(args, "--salida")
+        estudiante = "--estudiante" in args
+        args = [a for a in args if a != "--estudiante"]
+        if formato not in FORMATOS_EXPORTAR or not args:
+            print(__doc__, file=sys.stderr)
+            return 2
+        c = curso_dir(args[0])
+        elegidas = [sesion_dir(c, a) for a in args[1:]]
+        items = items_para_exportar(c, elegidas)
+        nombres = ", ".join(s.name[:3] for s in elegidas) or "todas las sesiones"
+        titulo = f"{leer(c / 'curso.yml').get('titulo', c.name)} · {nombres}"
+        if formato == "quiz":
+            lista = quiz_aula(items)
+            texto, n = yaml.safe_dump({"quiz": lista}, allow_unicode=True, sort_keys=False, width=120), len(lista)
+        elif formato == "api":
+            cuerpo = examen_api(c, items, titulo)
+            texto, n = json.dumps(cuerpo, ensure_ascii=False, indent=2) + "\n", len(cuerpo["preguntas"])
+        else:
+            texto, n = examen_tex(c, items, f"Banco de preguntas · {nombres}", not estudiante), len(items)
+        fuera = len(items) - n
+        if not n:
+            print(f"[XX] {c.name}: ninguna pregunta que exportar como {formato}", file=sys.stderr)
+            return 1
+        nota = f" ({fuera} fuera: abiertas o numéricas sin `valor`, que no se corrigen solas)" if fuera else ""
+        if salida:
+            Path(salida).parent.mkdir(parents=True, exist_ok=True)
+            Path(salida).write_text(texto, encoding="utf-8")
+            print(f"{n} preguntas → {salida}{nota}", file=sys.stderr)
+        else:
+            print(texto, end="")
+            if nota:
+                print(f"{n} preguntas{nota}", file=sys.stderr)
+        return 0
     if orden == "mazo":
         salida = opcion(args, "--salida")
         if formato not in ("anki", "csv") or not args:

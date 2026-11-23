@@ -61,7 +61,7 @@ submódulo `docencia/` (repo `Academic_Class`) y lo privado en `registro/` (repo
 
 ## Cómo se verifica un cambio
 
-No hay suite de tests: se valida, se compila y se mira el PDF.
+Casi todo se valida, se compila y se mira el PDF; la única suite es la del banco de recuperación y sus exportaciones.
 
 ```bash
 cd ~/Documents/docencia                         # $CLASS_DIR de core/env.sh
@@ -70,6 +70,7 @@ cd ~/Documents/docencia                         # $CLASS_DIR de core/env.sh
 ./scripts/build.sh ARCHIVO.tex [--modo examen|claves|soluciones|todos]
 ./scripts/temario-generar.sh verificar          # ningún README de curso desfasado de su curso.yml
 python3 scripts/enlazar.py verificar            # enlaces a posts, simuladores y bancos
+python3 -m pytest scripts/test_alineamiento.py -q   # el ítem del banco (§10.2) y sus exportaciones
 ./scripts/doctor.sh                             # entorno + validate --todos + verificadores + normativa
 bash -n scripts/<archivo>.sh                    # un archivo por invocación
 

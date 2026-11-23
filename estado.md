@@ -13,6 +13,7 @@ estado en `docencia/estado.md`; `registro/` es sensible y no se describe aquí.
 
 | fecha | qué | dónde se ve |
 |---|---|---|
+| 2026-11-23 | **Un solo esquema de ítem para el banco** (plan «aprender y enseñar», fase 1.4): `recuperacion.yml` admite `vf`, `valor`/`tolerancia`/`unidad`, `errores` por distractor, `bloom`, `dificultad`, `tema`, `cita`, `puntos` y `origen`, todos opcionales y verificados; lo que propuso la IA sin verificar es aviso y no sale en ninguna exportación. `alineamiento.py exportar` da el `quiz:` del aula, el examen de la API (validado con su `ExamenNuevo`) y el documento `academic-exam` (compila con `build.sh`). Sobre `econometria-i`, `verificar`, `banco` y `mazo` salen idénticos a antes. Primera suite: `scripts/test_alineamiento.py` | `scripts/alineamiento.py`; `docs/estandar-docencia.md` §9 y §10.2; `docs/decisiones.md` § Evaluaciones |
 | 2026-11-23 | **La vista web muerta, retirada, y las rutas viejas, al día** (plan «aprender y enseñar», fase 0): `temario.py --que web` escribía en `web/cursos/<materia>`, que se retiró en la fase 7 con 301 a los pubs; ahora no escribe y lo avisa, `web` sale de las vistas por omisión y se quitan `generar_web` y `posts_por_curso`, que solo la servían. La documentación deja `10 Class` (README, `scripts/README.md`, `como-se-mantiene.md`, el scaffold del README de curso) y el árbol `docencia/docencia/` (ahora `contenido/`), y el consumidor `web` del §9 pasa a ser el pub del curso (`web/scripts/cursos.py`) | `scripts/temario.py`; `docs/estandar-docencia.md` §1 y §9; `docs/como-se-mantiene.md` |
 | 2026-10-06 | ola 5, fase A (agente «docencia»): D1–D4, un commit por ítem | la bitácora de abajo; `meta/programa/06-olas/ola-05-reingenieria.md` §1 |
 
@@ -31,6 +32,11 @@ Bitácora de la ola 5 (etiqueta `antes-ola-05-2026-10-06` en este repo y en `doc
 nada en curso
 
 ## Por hacer
+
+- 2026-11-23 · dueño: director (web) · el aula muestra el banco de cada sesión desde `recuperacion.yml` con `PREGUNTA_PUBLICA` (`web/_aula/src/lib/alineamiento.mjs`): que deje fuera también lo que propuso la IA sin verificar (`origen.autor: llm` sin `verificacion: verificada`), como ya hace `alineamiento.py`; y la retroalimentación por distractor (`retro` del `quiz:`) en `autoevaluacion.astro` (plan, fase 5.1).
+- 2026-11-23 · dueño: el autor · los bancos de `econometria-i` no usan aún los campos nuevos del ítem: de 16 preguntas, 5 se corrigen solas (las de opción); las numéricas necesitan `valor` y `tolerancia` y las de opción, sus `errores`. Se completan al revisar cada sesión, no en lote.
+- 2026-11-23 · dueño: el autor · sin obra en Calibre para la retroalimentación por distractor y la redacción de ítems de opción múltiple (por ejemplo, Butler y Roediger, 2008, sobre la retroalimentación tras una prueba de opción múltiple; Haladyna, Downing y Rodriguez, 2002, sobre las pautas de redacción de ítems); hoy es decisión de diseño (`estandar-docencia.md` §10.2).
+- 2026-11-23 · dueño: director · `tex()` de `alineamiento.py` escapa la barra invertida antes que las llaves, así que `\textbackslash{}` sale como `\textbackslash\{\}`: invertir el orden (texto con «\» en un enunciado; ningún banco lo tiene hoy).
 
 - 2026-11-23 · dueño: **el autor** · decidir la regla de los PDF de sesión: `estandar-docencia.md` §192 dice que no se versionan, pero el submódulo `contenido` versiona `practica-laboratorio.pdf` (docente y estudiante) de s01 y s02 y `consigna.pdf` de s03 de `econometria-i` (su `.gitignore` solo excluye `*_fuente*.pdf`). Si no se versionan: `git rm --cached` en `contenido` y la regla en su `.gitignore`. Hoy `contenido` tiene cambios sin confirmar: se hace cuando esté limpio.
 - 2026-11-23 · dueño: director · en el submódulo `contenido`, la ruta `10 Class` de su `CLAUDE.md` (l. 39); no se tocó porque tenía cambios sin confirmar.

@@ -246,6 +246,17 @@ expedientes pendientes con su ficha `<tallo>.md` versionada; las fuentes `*_fuen
 versionan (respaldo en el disco externo del autor). El estado de cada expediente lo da
 `contenido/migracion/estado-examenes.csv`, no la prosa.
 
+**Decidido (2026-11-23, plan «aprender y enseñar», fase 1.4): un solo esquema de ítem, y el banco de la sesión es
+su fuente.** El `recuperacion.yml` de cada sesión crece sin romperse (tipo `vf`; `valor` y `tolerancia` para que una
+numérica se corrija sola; `errores` por distractor; `bloom`, `dificultad`, `tema`, `cita`, `puntos` y `origen`) y de
+él salen el cuestionario de clase, el mazo de Anki, el `quiz:` de una lección, el examen de la API y el documento
+`academic-exam` (`alineamiento.py exportar`, estándar §10.2). Se descartó un banco aparte del que `recuperacion.yml`
+fuera una vista: con el banco ya ligado a la sesión y a su resultado, otro archivo solo añadía una copia que
+mantener. La clave del aula y de la API es la misma (el índice de la correcta, `true` o `false`, o el número con su
+tolerancia), así que se calcula en un solo lugar (`item_cerrado`). Lo que propuso la IA y no se verificó no sale en
+ninguna exportación (C3.3): queda en el banco como aviso de `verificar`. `bloom` es la taxonomía revisada y no el
+`nivel` SOLO de los resultados: son objetos distintos y se nombran distinto.
+
 ## Simuladores
 
 **Decidido (2026-10-20, fase 3 de `web/docs/plataforma-educativa.md`, A6 del autor): el laboratorio sale de este
