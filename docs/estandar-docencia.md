@@ -16,8 +16,8 @@ fecha: 2026-09-15
 ## 1. Dónde vive cada cosa
 
 ```
-docencia/                       ← repo Academic_Class_Framework: tooling, clases, plantillas, scaffolds
-├── contenido/                  ← UN submódulo: repo Academic_Class (todo el contenido docente)
+docencia/                       ← repo docencia: tooling, clases, plantillas, scaffolds
+├── contenido/                  ← UN submódulo: repo docencia-contenido (todo el contenido docente)
 │   ├── cursos/<slug>/          ← qué se enseña (uno por carpeta)
 │   ├── dictados/<AAAA-ciclo>-<institucion>-<materia>/   ← cada vez que se dicta (manifiesto + producto)
 │   ├── migracion/              ← ledger vivo del banco de exámenes; historico/ = mapas y migradores de M3–M6 (son el UNDO)

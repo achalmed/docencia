@@ -2,14 +2,14 @@
 tipo: guia_ia
 estado: activo
 ---
-# CLAUDE.md — docencia (repo `Academic_Class_Framework`, remoto `CampusTeX-Research`)
+# CLAUDE.md — docencia (repo `docencia`)
 
 Guía para el asistente. En español, como todo el ecosistema. `AGENTS.md` es un enlace a este archivo.
 Léase antes: `README.md` (qué es y cómo se usa), `docs/README.md` (índice), `config/course.yml`,
 `docs/estandar-docencia.md` (el estándar de contenido, fuente única) y `docs/estandar-evaluaciones.md`.
 
 El framework define el estándar, aloja lo compartido y produce los PDF; el contenido vive en el
-submódulo `docencia/` (repo `Academic_Class`) y lo privado en `registro/` (repo hermano, sin remoto).
+submódulo `docencia/` (repo `docencia-contenido`) y lo privado en `registro/` (repo hermano, sin remoto).
 
 ## Reglas que no se negocian
 

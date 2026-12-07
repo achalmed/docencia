@@ -1,4 +1,4 @@
 [submodule "docencia"]
 	path = contenido
-	url = ../Academic_Class.git
+	url = ../docencia-contenido.git
 	branch = main

@@ -3,7 +3,7 @@ tipo: estado
 estado: activo
 actualizado: 2026-11-24
 ---
-# estado.md — docencia (repo `Academic_Class_Framework`, remoto `CampusTeX-Research`)
+# estado.md — docencia (repo `docencia`)
 
 Lo primero que se lee y lo último que se escribe en cada sesión (regla 10 de la guía raíz). Lo decidido vive en
 `docs/decisiones.md`; lo pendiente, aquí, en §Por hacer, con fecha y dueño. El contenido docente lleva su propio
@@ -13,6 +13,7 @@ estado en `docencia/estado.md`; `registro/` es sensible y no se describe aquí.
 
 | fecha | qué | dónde se ve |
 |---|---|---|
+| 2026-12-06 | **El repo de GitHub pasa a llamarse `docencia`** (antes `CampusTeX-Research`): el nombre de GitHub dice el nombre real del proyecto. `origin` reapuntado, `meta/workspace.yml` y la documentación al día; GitHub redirige las URL viejas. Y el submódulo: `.gitmodules` pasa a `../docencia-contenido.git` con `git submodule sync`. | `git remote -v`; `meta/workspace.yml` |
 | 2026-11-24 | **`leccion.py`: las fichas, por obra**: con muchas fichas de una misma obra (42 del informe del INEI en econometria-i 3.3), la propuesta las resume por obra (Calibre, título, cuántas por tipo, carpetas y páginas) en lugar de listar ocho archivos y «…»; lo pidió la prueba con un chat real del prompt 05/05, que no sabía de qué obra eran | `scripts/leccion.py`; `scripts/test_leccion.py` |
 | 2026-11-24 | **El banco de `econometria-i` con `tema:`, `valor` y `errores`** (contenido `037d7b6`): cada pregunta declara su tema del temario (1.1, 3.3, 3.4 y 4.3; las de README, huella y política de IA de s03 quedan sin tema porque no son del temario); `valor`/`tolerancia` en s01-p02, s01-p06 y s02-p03; errores por distractor en las cinco de opción. `leccion.py listar` pasa de 1 a 5 de 15 temas con algo que proponer, y el `quiz:` del aula da la retroalimentación de cada opción equivocada. La IA propuso los errores y el tema; se aplicaron a pedido del autor | `contenido/cursos/econometria-i/03-sesiones/*/recuperacion.yml` |
 | 2026-11-24 | **`tex()` de `alineamiento.py` escapa en una sola pasada**: la barra invertida ya no sale como `\textbackslash\{\}` (reemplazar uno tras otro volvía a escapar las llaves de lo ya escapado) | `scripts/alineamiento.py`; `scripts/test_alineamiento.py` |

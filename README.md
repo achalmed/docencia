@@ -4,8 +4,8 @@ estado: activo
 ---
 # docencia/ — el framework de docencia: estándar de contenido y plataforma editorial LuaLaTeX
 
-Repo `Academic_Class_Framework` (remoto `achalmed/CampusTeX-Research`). El contenido docente no vive
-aquí: vive en el submódulo `docencia/` (repo `Academic_Class`) y lo privado en `registro/`.
+Repo `achalmed/docencia`. El contenido docente no vive
+aquí: vive en el submódulo `docencia/` (repo `docencia-contenido`) y lo privado en `registro/`.
 
 ## Qué es
 
@@ -71,7 +71,7 @@ Cada script está descrito en [`scripts/README.md`](scripts/README.md).
 | `assets/` | `assets/branding/cau-logo.png`, el logo canónico | este repo |
 | `bibliography/` | `course.bib` heredado; la bibliografía viva se cita por `calibre_id` | Calibre |
 | `docs/` | documentación permanente e `historial/` | autor; `docs/README.md` lo genera `core/docs.py` |
-| `docencia/` | **submódulo** (repo `Academic_Class`): `cursos/`, `dictados/`, `migracion/` | `docencia/README.md` |
+| `docencia/` | **submódulo** (repo `docencia-contenido`): `cursos/`, `dictados/`, `migracion/` | `docencia/README.md` |
 | `registro/` | repo privado hermano, git-ignorado: estudiantes, calificaciones, evidencias | `registro/CLAUDE.md` |
 
 ## Documentación

@@ -21,7 +21,7 @@ check() {
   else warn "$desc ($cmd): NO instalado"; fi
 }
 
-echo "Diagnóstico del entorno — Academic_Class Framework"
+echo "Diagnóstico del entorno — docencia"
 echo "=================================================="
 check git      "Control de versiones"
 check lualatex "Motor LaTeX del framework — LuaLaTeX"

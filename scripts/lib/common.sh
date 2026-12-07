@@ -6,7 +6,7 @@
 #
 # Modelo (docs/estandar-docencia.md §1; M5, 2026-09-15):
 #   - El framework aloja classes/, styles/, themes/, templates/, scaffolds/, scripts/, config/.
-#   - El contenido docente vive en el submódulo docencia/ (repo Academic_Class):
+#   - El contenido docente vive en el submódulo docencia/ (repo docencia-contenido):
 #       docencia/cursos/<slug>/            curso.yml · README.md · 01-diseno … 05-recursos
 #       docencia/cursos/<slug>/03-sesiones/sNN-<slug>/   sesion.yml · guion.md · <artefacto>
 #       docencia/dictados/<AAAA-ciclo>-<institucion>-<materia>/   dictado.yml · publicacion/ (producto)
@@ -22,7 +22,7 @@ FW_DIR="$(cd "$LIB_DIR/../.." && pwd)"              # raíz del framework
 CONFIG_FILE="$FW_DIR/config/course.yml"            # valores por defecto del docente
 SCAFFOLDS_DIR="$FW_DIR/scaffolds"                    # esqueletos mínimos: curso/ sesion/ dictado/
 BIBLIOGRAPHY_DIR="$FW_DIR/bibliography"              # archivos .bib
-DOCENCIA_DIR="$FW_DIR/contenido"                      # submódulo de contenido (repo Academic_Class)
+DOCENCIA_DIR="$FW_DIR/contenido"                      # submódulo de contenido (repo docencia-contenido)
 CURSOS_DIR="$DOCENCIA_DIR/cursos"
 DICTADOS_DIR="$DOCENCIA_DIR/dictados"
 INBOX_DIR="$DOCENCIA_DIR/_inbox"   # retirado el 2026-09-20 (archivo/2026-09-20-docencia-inbox); el doctor lo trata como vacío
